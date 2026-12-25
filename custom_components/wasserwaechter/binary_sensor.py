@@ -9,10 +9,12 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .entity import ZoneEntity, follow
+from .const import DOMAIN
+from .entity import ALL, ZoneEntity, device, follow
+from .guard import Guard
 
 PARALLEL_UPDATES = 0
 
@@ -41,12 +43,46 @@ class RunningSensor(ZoneEntity, BinarySensorEntity):
         )
 
 
+class SeasonSensor(BinarySensorEntity):
+    """On when frost is coming, or when the winter is over."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "season"
+    _attr_unique_id = "season"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, guard: Guard) -> None:
+        """Belongs to the whole installation."""
+        self.guard = guard
+        self._attr_device_info = device(ALL, "Wasserwächter")
+        self._read()
+
+    def _read(self) -> None:
+        self._attr_is_on = bool(self.guard.notices)
+        self._attr_extra_state_attributes = {
+            "reasons": self.guard.notices,
+            "lowest_in_24_h": self.guard.low_soon,
+        }
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the guardian."""
+
+        @callback
+        def changed(_log: bool) -> None:
+            self._read()
+            self.async_write_ha_state()
+
+        self.async_on_remove(self.guard.listen(changed))
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Two per zone."""
+    """Two per zone, one for the house."""
+    async_add_entities([SeasonSensor(hass.data[DOMAIN])])
     follow(
         hass,
         entry,

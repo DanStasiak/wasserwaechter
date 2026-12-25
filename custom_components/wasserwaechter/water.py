@@ -10,7 +10,8 @@ from typing import Any
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .guard import GONE, Guard, WaterError, is_open
+from .const import HOSE
+from .guard import GONE, Guard, WaterError, is_open, when
 from .zones import presses
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,6 +29,9 @@ class Run:
         self.guard, self.key, self.amount = guard, key, amount
         self.zone = guard.zones[key]
         self.pump = self.zone["pump"] if pump else ""
+        self._state()
+
+    def _state(self) -> None:
         self.stop = asyncio.Event()
         self.started: datetime = dt_util.utcnow()
         self.note = ""
@@ -221,9 +225,170 @@ def start(
     return run
 
 
+class Hose(Run):
+    """The pump runs alone, for a hose or a can."""
+
+    def __init__(self, guard: Guard, pump: str, minutes: float) -> None:
+        """The pump takes the place of the valve."""
+        self.guard, self.key, self.amount = guard, pump, minutes
+        self.zone = {
+            "name": pump,
+            "outlet": pump,
+            "longest": guard.settings["pump_longest"],
+        }
+        self.pump = ""
+        self._state()
+
+    def _trouble(self) -> bool:
+        hard = [
+            h
+            for h in self.guard.pump_blockers(self.key)
+            if h in ("pump_gone", "tank_empty")
+        ]
+        if hard:
+            self.note = hard[0]
+        return bool(hard)
+
+    async def go(self) -> None:
+        """Run the pump and write one line into the log."""
+        guard = self.guard
+        row = guard.add_row(HOSE, self.started, "manual")
+        try:
+            await self._open()
+        except (HomeAssistantError, ValueError) as err:
+            _LOGGER.warning("The pump %s stopped: %s", self.key, err)
+            self.note = "device_error"
+        finally:
+            guard.hoses.pop(self.key, None)
+            now = dt_util.utcnow()
+            row.update(
+                end=now.isoformat(),
+                minutes=round((now - when(row["start"])).total_seconds() / 60, 1),
+                result="ok",
+                note=self.note,
+            )
+            guard.check()
+            guard.save()
+            guard.tell(True)
+
+
+class Program:
+    """Several zones, one after the other."""
+
+    def __init__(self, guard: Guard, order: list[str], pump: bool, sure: bool) -> None:
+        """Remember the order."""
+        self.guard, self.order, self.pump, self.sure = guard, order, pump, sure
+        self.at = 0
+        self.skipped: dict[str, str] = {}
+        self.stop = asyncio.Event()
+        self.task: asyncio.Task[None] | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """For the page."""
+        return {
+            "order": self.order,
+            "at": self.at,
+            "skipped": self.skipped,
+            "stopping": self.stop.is_set(),
+        }
+
+    async def go(self) -> None:
+        """Water, pause, water. A zone that is refused is skipped, not forced."""
+        guard = self.guard
+        try:
+            for at, key in enumerate(self.order):
+                self.at = at
+                if at:
+                    pause = guard.settings["between"] * MINUTE
+                    if pause and await self._stopped(pause):
+                        return
+                if self.stop.is_set():
+                    return
+                guard.tell()
+                try:
+                    run = start(guard, key, pump=self.pump, sure=self.sure)
+                except WaterError as err:
+                    self.skipped[key] = err.code
+                    continue
+                await asyncio.wait([run.task])
+                if run.note in ("not_closed", "tank_empty", "stopped"):
+                    # Water may still run, or there is none left: do not go on.
+                    self.skipped.update({k: run.note for k in self.order[at + 1 :]})
+                    return
+        finally:
+            guard.program = None
+            guard.last_program = {"order": self.order, "skipped": self.skipped}
+            guard.tell(True)
+
+    async def _stopped(self, seconds: float) -> bool:
+        try:
+            await asyncio.wait_for(self.stop.wait(), seconds)
+        except TimeoutError:
+            return False
+        return True
+
+
+def start_pump(guard: Guard, pump: str, minutes: float | None = None) -> Hose:
+    """Run a pump without a valve, for a limited time."""
+    if pump not in {z["pump"] for z in guard.zones.values() if z["pump"]}:
+        raise WaterError("not_found", "This pump belongs to no zone")
+    if hard := guard.pump_blockers(pump):
+        raise WaterError(hard[0], f"The pump stays off: {', '.join(hard)}")
+    if pump in guard.hoses:
+        raise WaterError("pump_on")
+    minutes = guard.settings["pump_minutes"] if minutes is None else float(minutes)
+    if not 0 < minutes <= guard.settings["pump_longest"]:
+        raise WaterError(
+            "too_much", f"At most {guard.settings['pump_longest']:g} minutes"
+        )
+    run = Hose(guard, pump, minutes)
+    guard.hoses[pump] = run
+    run.task = guard.hass.async_create_background_task(run.go(), "wasserwaechter pump")
+    guard.tell()
+    return run
+
+
+def start_all(
+    guard: Guard,
+    order: list[str] | None = None,
+    *,
+    pump: bool = True,
+    sure: bool = False,
+) -> Program:
+    """Water several zones in turn. Without a list: every garden zone with a valve."""
+    if order is None:
+        order = [
+            k
+            for k, z in guard.zones.items()
+            if z["kind"] == "garden" and z["outlet"] and not presses(z)
+        ]
+    order = list(dict.fromkeys(order))
+    if any(k not in guard.zones or presses(guard.zones[k]) for k in order):
+        raise WaterError("not_found", "Only zones with a valve can be watered in turn")
+    if not order:
+        raise WaterError("no_zones", "There is no garden zone with a valve")
+    if guard.program or guard.busy():
+        raise WaterError("busy")
+    if not sure:
+        for key in order:
+            if soft := guard.blockers(key)[1]:
+                raise WaterError(
+                    soft[0], f"Not watered: {guard.zones[key]['name']}: {soft[0]}"
+                )
+    program = guard.program = Program(guard, order, pump, sure)
+    program.task = guard.hass.async_create_background_task(
+        program.go(), "wasserwaechter program"
+    )
+    guard.tell()
+    return program
+
+
 async def stop_runs(guard: Guard) -> None:
     """End our own waterings and wait until everything is closed."""
-    runs = list(guard.runs.values())
+    runs = guard.busy()
+    if guard.program:
+        guard.program.stop.set()
+        runs.append(guard.program)
     for run in runs:
         run.stop.set()
     if tasks := [run.task for run in runs if run.task]:
@@ -232,7 +397,9 @@ async def stop_runs(guard: Guard) -> None:
 
 async def stop_all(guard: Guard) -> list[str]:
     """Close everything that is open, whoever opened it. Return what still is."""
-    for run in guard.runs.values():
+    if guard.program:
+        guard.program.stop.set()
+    for run in guard.busy():
         run.stop.set()
     pumps = {z["pump"] for z in guard.zones.values() if z["pump"]}
     valves = {

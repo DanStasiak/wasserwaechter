@@ -33,6 +33,7 @@ class StatusSensor(ZoneEntity, SensorEntity):
         self._attr_native_value = None if level == UNKNOWN else level
         self._attr_extra_state_attributes = {
             "warnings": self.guard.warnings.get(self.key, []),
+            "advice": self.guard.advice(self.key),
             "zone": self.key,
         }
 
@@ -62,6 +63,23 @@ class TodaySensor(ZoneEntity, SensorEntity):
         self._attr_native_value = self.guard.count_today(self.key)
 
 
+class WeekSensor(ZoneEntity, SensorEntity):
+    """Waterings of the last seven days."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def read(self, zone: dict[str, Any]) -> None:
+        """Count, with minutes and litres as attributes."""
+        week, month = self.guard.total(self.key, 7), self.guard.total(self.key, 30)
+        self._attr_native_value = week["count"]
+        self._attr_extra_state_attributes = {
+            "minutes": week["minutes"],
+            "portions": week["presses"],
+            "litres": week["litres"],
+            "in_30_days": month["count"],
+        }
+
+
 class LitresSensor(ZoneEntity, SensorEntity):
     """How much water today. Only known when the flow is set."""
 
@@ -81,7 +99,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Four per zone."""
+    """Five per zone."""
     follow(
         hass,
         entry,
@@ -90,6 +108,7 @@ async def async_setup_entry(
             StatusSensor(guard, key, "status"),
             LastSensor(guard, key, "last_watering"),
             TodaySensor(guard, key, "waterings_today"),
+            WeekSensor(guard, key, "waterings_week"),
             LitresSensor(guard, key, "litres_today"),
         ],
     )

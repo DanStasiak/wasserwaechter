@@ -46,6 +46,7 @@ variables:
     'tank_empty': 'the tank is empty', 'fault': 'the watering device reports a fault',
     'no_effect': 'the soil did not get wetter', 'dry': 'the soil is too dry', 'too_many': 'watered too often today',
     'probe_gone': 'the moisture probe gives no reading', 'outlet_gone': 'the valve does not answer',
-    'not_watered': 'not watered for days'} %}
+    'not_watered': 'not watered for days', 'frost_soon': 'frost is coming: drain the pump and take in the hoses',
+    'spring': 'no more frost in sight: put hoses and pump back'} %}
     {{ state_attr(trigger.entity_id, 'reasons') | default([], true) | map('extract', words) | join(', ') }}
 actions: !input actions

@@ -33,6 +33,14 @@
       },
       "running": {
         "name": "Watering"
+      },
+      "season": {
+        "name": "Season reminder"
+      }
+    },
+    "switch": {
+      "winter": {
+        "name": "Winter mode"
       }
     },
     "button": {
@@ -54,6 +62,9 @@
       },
       "waterings_today": {
         "name": "Waterings today"
+      },
+      "waterings_week": {
+        "name": "Waterings in 7 days"
       },
       "litres_today": {
         "name": "Water today"
@@ -80,6 +91,34 @@
         "use_pump": {
           "name": "Use the pump",
           "description": "Off: water comes from the mains."
+        }
+      }
+    },
+    "water_all": {
+      "name": "Water several zones in turn",
+      "description": "Each zone for its usual time, with a pause in between. A zone that a safety check refuses is skipped.",
+      "fields": {
+        "zones": {
+          "name": "Zones",
+          "description": "Names, in this order. Empty: every garden zone with a valve."
+        },
+        "use_pump": {
+          "name": "Use the pump",
+          "description": "Off: water comes from the mains."
+        }
+      }
+    },
+    "run_pump": {
+      "name": "Run the pump alone",
+      "description": "For watering with a hose. It switches off by itself.",
+      "fields": {
+        "pump": {
+          "name": "Pump",
+          "description": "Only needed when there are several."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Empty: the usual time from the settings."
         }
       }
     },

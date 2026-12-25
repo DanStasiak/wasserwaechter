@@ -145,6 +145,117 @@ async def test_pump_that_ran_before_stays_on_and_can_be_left_out(hass, entry):
     assert not seen
 
 
+async def test_pump_alone_for_a_hose(hass, entry):
+    guard = hass.data[DOMAIN]
+    await hass.services.async_call(DOMAIN, "run_pump", {"minutes": 10}, blocking=True)
+    await asyncio.sleep(0.06)
+    assert state(hass, PUMP) == "on" and state(hass, VALVE) == "off"
+    guard.check()
+    assert guard.warnings["bed"] == []
+    with pytest.raises(WaterError) as err:
+        water.start(guard, "bed", sure=True)
+    assert err.value.code == "pump_busy"
+    with pytest.raises(WaterError):
+        water.start_pump(guard, PUMP)
+    await asyncio.wait([r.task for r in guard.hoses.values()], timeout=5)
+    assert state(hass, PUMP) == "off" and not guard.opened and not guard.hoses
+    row = guard.last_row("hose")
+    assert row["end"] and row["by"] == "manual" and row["note"] == ""
+    water.start_pump(guard, PUMP, 50)
+    await asyncio.sleep(0.05)
+    assert await water.stop_all(guard) == []
+    assert guard.last_row("hose")["note"] == "stopped" and state(hass, PUMP) == "off"
+    with pytest.raises(WaterError) as err:
+        water.start_pump(guard, PUMP, 61)
+    assert err.value.code == "too_much"
+    with pytest.raises(WaterError):
+        water.start_pump(guard, VALVE)
+    await switch(hass, PUMP, True)
+    with pytest.raises(WaterError) as err:
+        water.start_pump(guard, PUMP)
+    assert err.value.code == "pump_on" and state(hass, PUMP) == "on"
+
+
+def second(guard, **more):
+    base = {k: v for k, v in guard.zones["bed"].items() if k != "created"}
+    return guard.save_zone(
+        None, {**base, "name": "Lawn", "outlet": "input_boolean.valve2", "moisture": "", **more}
+    )
+
+
+async def test_everything_in_turn(hass, entry):
+    guard = hass.data[DOMAIN]
+    second(guard)
+    order, both = [], []
+
+    @callback
+    def seen(event):
+        if event.data["entity_id"].startswith("input_boolean.valve"):
+            order.append((event.data["entity_id"][-6:].strip("."), event.data["new_state"].state))
+            both.append(state(hass, VALVE) == state(hass, "input_boolean.valve2") == "on")
+
+    hass.bus.async_listen("state_changed", seen)
+    await hass.services.async_call(DOMAIN, "water_all", {}, blocking=True)
+    with pytest.raises(WaterError):
+        water.start_all(guard)
+    with pytest.raises(WaterError):
+        guard.delete_zone("lawn")
+    task = guard.program.task
+    # nobody warns about the other zone while the shared pump runs
+    await asyncio.sleep(0.04)
+    guard.check()
+    assert "stuck_open" not in guard.warnings["lawn"]
+    await asyncio.wait([task], timeout=5)
+    assert order == [("_valve", "on"), ("_valve", "off"), ("valve2", "on"), ("valve2", "off")] or [
+        o[1] for o in order
+    ] == ["on", "off", "on", "off"]
+    assert not any(both) and guard.program is None and state(hass, PUMP) == "off"
+    assert guard.last_row("bed") and guard.last_row("lawn")
+
+
+async def test_program_skips_and_stops(hass, entry):
+    guard = hass.data[DOMAIN]
+    second(guard)
+    await switch(hass, VALVE, True)
+    await switch(hass, VALVE, False)  # the bed was watered just now
+    program = water.start_all(guard)
+    await asyncio.wait([program.task], timeout=5)
+    assert guard.last_program["skipped"] == {"bed": "too_soon"} and guard.last_row("lawn")
+    guard.log.clear()
+    program = water.start_all(guard)
+    await asyncio.sleep(0.04)
+    assert await water.stop_all(guard) == []
+    await asyncio.wait([program.task], timeout=5)
+    assert guard.last_row("lawn") is None and state(hass, VALVE) == "off"
+    guard.save_settings({"rain": "binary_sensor.rain"})
+    hass.states.async_set("binary_sensor.rain", "on")
+    with pytest.raises(WaterError) as err:
+        water.start_all(guard)
+    assert err.value.code == "raining"
+    with pytest.raises(WaterError):
+        water.start_all(guard, ["pot"])
+
+
+async def test_frost_dry_back_and_totals(hass, entry):
+    guard = hass.data[DOMAIN]
+    guard.save_settings({"outside": "sensor.out", "frost": 3})
+    hass.states.async_set("sensor.out", "28", {"unit_of_measurement": "°F"})
+    assert guard.outside() == -2.2 and guard.blockers("bed")[1] == ["frost"]
+    assert guard.blockers("pot")[1] == []
+    hass.states.async_set("sensor.out", "12", {"unit_of_measurement": "°C"})
+    base = {k: v for k, v in guard.zones["bed"].items() if k != "created"}
+    guard.save_zone("bed", {**base, "dry_back": 12, "extras": ["sensor.out"]})
+    await switch(hass, VALVE, True)
+    await switch(hass, VALVE, False)
+    row = guard.last_row("bed")
+    age(guard, row, hours=2)
+    row.update(minutes=10, litres=120)
+    assert guard.blockers("bed") == ([], ["dry_back"])
+    guard.log.insert(0, {**row, "id": "old", "start": (dt_util.utcnow() - timedelta(days=20)).isoformat()})
+    assert guard.total("bed", 7) == {"count": 1, "presses": 0, "minutes": 10, "litres": 120}
+    assert guard.total("bed", 30)["litres"] == 240
+
+
 async def test_refusals(hass, entry):
     guard = hass.data[DOMAIN]
 
@@ -307,6 +418,9 @@ async def test_warnings(hass, entry, freezer):
     await switch(hass, PUMP, True)
     freezer.tick(180)
     guard.check()
+    assert guard.warnings["bed"] == ["pump_idle"]  # a hose is fine for a while
+    freezer.tick(3600)
+    guard.check()
     assert guard.warnings["bed"] == ["pump_idle", "pump_alone"]
     await switch(hass, VALVE, True)
     hass.states.async_set("sensor.power", "400")
@@ -352,6 +466,51 @@ async def test_rain_forecast(hass, entry):
     await finish(guard)
 
 
+async def test_rain_hold_and_dew(hass, entry, freezer):
+    guard = hass.data[DOMAIN]
+    hass.states.async_set("binary_sensor.rain", "on")
+    hass.states.async_set("weather.home", "cloudy")
+    base = {"rain": "binary_sensor.rain", "weather": "weather.home"}
+    guard.save_settings({**base, "rain_both": True})
+    assert not guard.raining() and guard.blockers("bed")[1] == []  # only dew
+    hass.states.async_set("weather.home", "rainy")
+    await hass.async_block_till_done()
+    assert guard.blockers("bed")[1] == ["raining"]
+    hass.states.async_set("binary_sensor.rain", "off")
+    await hass.async_block_till_done()
+    assert guard.blockers("bed")[1] == ["rained"] and guard.advice("bed") == "wait"
+    freezer.tick(9 * 3600)
+    assert guard.blockers("bed")[1] == [] and guard.advice("bed") == "water"
+    assert guard.advice("pot") == "water"
+
+
+async def test_winter(hass, entry, freezer):
+    guard, lows = hass.data[DOMAIN], [1, 4]
+
+    async def forecast(call):
+        key = "temperature" if call.data["type"] == "hourly" else "templow"
+        at = dt_util.utcnow()
+        rows = [{"datetime": (at + timedelta(hours=6 + 24 * d)).isoformat(), key: v} for d, v in enumerate(lows)]
+        return {"weather.home": {"forecast": rows}}
+
+    hass.services.async_register("weather", "get_forecasts", forecast, supports_response=SupportsResponse.ONLY)
+    hass.states.async_set("weather.home", "cloudy", {"temperature": 8, "temperature_unit": "°C"})
+    guard.save_settings({"weather": "weather.home"})
+    await hass.async_block_till_done()
+    assert guard.notices == ["frost_soon"] and state(hass, "binary_sensor.wasserwachter_season_reminder") == "on"
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": "switch.wasserwachter_winter_mode"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert guard.notices == [] and guard.settings["winter"] and guard.blockers("bed")[1] == ["winter"]
+    freezer.tick(60 * 86400)
+    guard.check()
+    assert guard.warnings["bed"] == [] and guard.warnings["pot"] == ["dry"]
+    lows[:] = [9, 7]
+    await guard.async_forecast()
+    assert guard.notices == ["spring"]
+
+
 async def test_zone_rules(hass, entry):
     guard = hass.data[DOMAIN]
     for data, code in (
@@ -395,6 +554,9 @@ async def test_page_commands(hass, entry, hass_ws_client, hass_read_only_access_
     assert (await call(ws, type="wasserwaechter/import", data=out))["result"] == {"zones": 2, "log": 1}
     assert (await call(ws, type="wasserwaechter/import", data={"app": "x"}))["error"]["code"] == "wrong_file"
     bad = json.loads(json.dumps(out))
+    out["settings"]["winter"] = True
+    assert (await call(ws, type="wasserwaechter/import", data=out))["success"]
+    assert hass.data[DOMAIN].winter_since
     bad["zones"]["bed"]["outlet"] = "lock.door"
     assert (await call(ws, type="wasserwaechter/import", data=bad))["error"]["code"] == "wrong_file"
     guest = await hass_ws_client(hass, hass_read_only_access_token)
@@ -453,7 +615,7 @@ async def test_diagnostics_hide_names(hass, entry):
 
 def test_blueprints():
     files = list(Path("blueprints").rglob("*.yaml"))
-    assert len(files) == 2
+    assert len(files) == 4
     for path in files:
         blueprint = Blueprint(
             yaml_util.load_yaml(str(path)),

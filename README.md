@@ -41,7 +41,10 @@ Any valve, switch or button in Home Assistant that waters something. A moisture 
 - **Charts:** soil moisture over 48 hours or 14 days, with every watering marked.
 - **Rain:** a rain sensor or your weather integration. Garden zones then advise against watering.
 - **Water by hand:** minutes, portions, or until the soil is wet enough, with a cistern pump if you have one.
+- **Water everything:** all garden zones one after the other, with a pause in between.
+- **Pump only:** for a hose or a can. It switches off by itself.
 - **Stop all water:** one button closes every valve and pump.
+- **Frost and winter:** a note when frost comes, and a winter mode for the garden.
 - **AI advice:** if you have set up an AI in Home Assistant, it reads the log and names one next step.
 - **Family:** can write each watering into the care log of [Blattwächter](https://github.com/DanStasiak/blattwaechter). For the air there is [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha).
 - English and German, light and dark, phone and desktop, its own window.
@@ -58,7 +61,7 @@ Any valve, switch or button in Home Assistant that waters something. A moisture 
 | `open_long` | a valve is open longer than your limit |
 | `stuck_open` | something Wasserwächter opened does not close |
 | `pump_idle` | the pump is on but draws no power |
-| `pump_alone` | the pump runs while all its valves are closed |
+| `pump_alone` | the pump runs very long while all its valves are closed |
 | `tank_empty` | the tank is empty |
 | `fault` | a fault sensor of your device is on |
 | `too_many` | watered more often today than you allow |
@@ -76,11 +79,11 @@ Any valve, switch or button in Home Assistant that waters something. A moisture 
 Use it at your own risk, and stay near when you try new hardware.
 
 ## For automations
-Each zone is a device with: **status** (good, fair, poor), **attention** (attribute `reasons`), **watering**, **last watering**, **waterings today** and **water today**. There is also one button **Stop all water**.
+Each zone is a device with: **status** (good, fair, poor), **attention** (attribute `reasons`), **watering**, **last watering**, **waterings today**, **waterings in 7 days** and **water today**. For the whole house: a button **Stop all water**, a switch **Winter mode** and a **season reminder**.
 
-Actions: `wasserwaechter.water`, `wasserwaechter.stop`, `wasserwaechter.ask_ai`. Events: `wasserwaechter_warning`, `wasserwaechter_watered`.
+Actions: `wasserwaechter.water`, `wasserwaechter.water_all`, `wasserwaechter.run_pump`, `wasserwaechter.stop`, `wasserwaechter.ask_ai`. Events: `wasserwaechter_warning`, `wasserwaechter_watered`.
 
-Blueprints: [a zone needs attention](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fattention.yaml) · [a zone was watered](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fwatered.yaml)
+Blueprints: [a zone needs attention](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fattention.yaml) · [a zone was watered](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fwatered.yaml) · [ask me before watering](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fsuggest_watering.yaml) · [watering report](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fdaily_report.yaml)
 
 ## Privacy
 Everything stays in your Home Assistant. Nothing is loaded from outside. Only when you tap **Ask the AI** do the readings and the last waterings of that zone go to the AI you chose. The diagnostics file holds limits and states, no names.

@@ -1,0 +1,80 @@
+blueprint:
+  name: Wasserwächter - ask me before watering
+  description: >
+    Once a day, when a zone is too dry and nothing speaks against it (rain, rain coming,
+    frost, just watered, tank empty), your phone asks: water now? One tap waters all
+    these zones in turn, with all safety limits. Nothing happens without your tap.
+  domain: automation
+  author: Dan Stasiak
+  source_url: https://github.com/DanStasiak/wasserwaechter/blob/main/blueprints/automation/wasserwaechter/suggest_watering.yaml
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    status:
+      name: Zones
+      description: The status sensors of zones that have a valve.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: wasserwaechter
+              domain: sensor
+              device_class: enum
+    phone:
+      name: Phone
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    at:
+      name: Time
+      default: "09:00:00"
+      selector:
+        time:
+    title:
+      name: Title
+      default: Water the garden?
+      selector:
+        text:
+    button:
+      name: Button
+      default: Water now
+      selector:
+        text:
+mode: queued
+triggers:
+  - trigger: time
+    id: ask
+    at: !input at
+  - trigger: event
+    id: tapped
+    event_type: mobile_app_notification_action
+    event_data:
+      action: WASSERWAECHTER_WATER
+variables:
+  status: !input status
+  phone: !input phone
+  dry: "{{ status | select('is_state_attr', 'advice', 'water') | list }}"
+conditions: "{{ dry | count > 0 }}"
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: ask
+        sequence:
+          - action: "notify.mobile_app_{{ device_attr(phone, 'name') | slugify }}"
+            data:
+              title: !input title
+              message: "{{ dry | map('device_name') | join(', ') }}"
+              data:
+                tag: wasserwaechter
+                actions:
+                  - action: WASSERWAECHTER_WATER
+                    title: !input button
+      - conditions:
+          - condition: trigger
+            id: tapped
+        sequence:
+          - action: wasserwaechter.water_all
+            data:
+              zones: "{{ dry | map('state_attr', 'zone') | list }}"

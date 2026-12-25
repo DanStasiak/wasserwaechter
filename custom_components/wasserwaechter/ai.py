@@ -7,7 +7,7 @@ import logging
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from .guard import Guard, WaterError, number
+from .guard import GONE, Guard, WaterError, number
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,6 +51,12 @@ def facts(hass: HomeAssistant, guard: Guard, key: str) -> str:
         lines.append(f"Raining now: {'yes' if guard.raining() else 'no'}")
         if guard.rain_mm is not None:
             lines.append(f"Rain expected soon: {guard.rain_mm:g} mm")
+        if (outside := guard.outside()) is not None:
+            lines.append(f"Outside: {outside:g} °C")
+    for entity_id in zone["extras"]:
+        if (state := hass.states.get(entity_id)) and state.state not in GONE:
+            unit = state.attributes.get("unit_of_measurement") or ""
+            lines.append(f"{state.name}: {state.state} {unit}".rstrip())
     if zone["tank"]:
         level = number(hass.states.get(zone["tank"]))
         empty = "empty" if guard.tank_empty(zone) else "has water"

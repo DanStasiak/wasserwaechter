@@ -41,7 +41,10 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 - **Verläufe:** Bodenfeuchte über 48 Stunden oder 14 Tage, mit jedem Gießvorgang.
 - **Regen:** ein Regensensor oder dein Wetter. Gartenzonen raten dann vom Gießen ab.
 - **Von Hand gießen:** nach Minuten, Portionen oder bis die Erde feucht genug ist, auf Wunsch mit Zisternenpumpe.
+- **Alles gießen:** alle Gartenzonen nacheinander, mit einer Pause dazwischen.
+- **Nur Pumpe:** für Schlauch oder Kanne. Sie schaltet von selbst ab.
 - **Alles Wasser stoppen:** Ein Knopf schließt alle Ventile und Pumpen.
+- **Frost und Winter:** ein Hinweis, wenn Frost kommt, und eine Winterpause für den Garten.
 - **KI-Rat:** Hast du in Home Assistant eine KI eingerichtet, liest sie das Protokoll und nennt einen nächsten Schritt.
 - **Familie:** schreibt auf Wunsch jedes Gießen ins Pflegeprotokoll von [Blattwächter](https://github.com/DanStasiak/blattwaechter). Für die Luft gibt es [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha).
 - Deutsch und Englisch, hell und dunkel, Handy und Schreibtisch, eigenes Fenster.
@@ -58,7 +61,7 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 | `open_long` | ein Ventil ist länger offen als deine Grenze |
 | `stuck_open` | etwas, das Wasserwächter geöffnet hat, geht nicht zu |
 | `pump_idle` | die Pumpe ist an, braucht aber keinen Strom |
-| `pump_alone` | die Pumpe läuft, obwohl alle ihre Ventile zu sind |
+| `pump_alone` | die Pumpe läuft sehr lange, obwohl alle ihre Ventile zu sind |
 | `tank_empty` | der Tank ist leer |
 | `fault` | ein Störungssensor deines Geräts ist an |
 | `too_many` | heute öfter gegossen, als du erlaubst |
@@ -76,11 +79,11 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 Nutzung auf eigene Gefahr. Bleib in der Nähe, wenn du neue Geräte ausprobierst.
 
 ## Für Automationen
-Jede Zone ist ein Gerät mit **Zustand** (gut, mittel, schlecht), **Aufmerksamkeit** (Attribut `reasons`), **Bewässerung**, **Zuletzt gegossen**, **Gießvorgänge heute** und **Wasser heute**. Dazu kommt ein Knopf **Alles Wasser stoppen**.
+Jede Zone ist ein Gerät mit **Zustand** (gut, mittel, schlecht), **Aufmerksamkeit** (Attribut `reasons`), **Bewässerung**, **Zuletzt gegossen**, **Gießvorgänge heute**, **Gießvorgänge in 7 Tagen** und **Wasser heute**. Fürs ganze Haus: ein Knopf **Alles Wasser stoppen**, ein Schalter **Winterpause** und eine **Saison-Erinnerung**.
 
-Aktionen: `wasserwaechter.water`, `wasserwaechter.stop`, `wasserwaechter.ask_ai`. Ereignisse: `wasserwaechter_warning`, `wasserwaechter_watered`.
+Aktionen: `wasserwaechter.water`, `wasserwaechter.water_all`, `wasserwaechter.run_pump`, `wasserwaechter.stop`, `wasserwaechter.ask_ai`. Ereignisse: `wasserwaechter_warning`, `wasserwaechter_watered`.
 
-Blueprints: [Zone braucht Aufmerksamkeit](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fattention.yaml) · [Zone wurde gegossen](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fwatered.yaml)
+Blueprints: [Zone braucht Aufmerksamkeit](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fattention.yaml) · [Zone wurde gegossen](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fwatered.yaml) · [vor dem Gießen fragen](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fsuggest_watering.yaml) · [Gießbericht](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fdaily_report.yaml)
 
 ## Datenschutz
 Alles bleibt in deinem Home Assistant. Nichts wird von außen geladen. Nur wenn du auf **KI fragen** tippst, gehen Messwerte und letzte Gießvorgänge dieser Zone an die KI deiner Wahl. Die Diagnosedatei enthält Grenzen und Zustände, keine Namen.

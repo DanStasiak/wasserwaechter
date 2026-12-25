@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0
+- **Water everything:** garden zones one after the other, with a pause in between.
+- **Pump only,** for a hose or a can. It switches off by itself.
+- **After rain** the garden is left alone for some hours. Rain can be counted only when sensor and weather agree.
+- **Frost and winter:** a note when frost comes and when it is over, and a winter mode without reminders for the garden.
+- **Totals** for 7 and 30 days, a time to let the soil dry, and more sensors per zone.
+- Two new blueprints: ask me before watering, and a watering report.
+- Fixed: with a shared pump, the other zone could warn that something does not close.
+- DE: **Alles gießen:** Gartenzonen nacheinander, mit einer Pause dazwischen.
+- DE: **Nur Pumpe,** für Schlauch oder Kanne. Sie schaltet von selbst ab.
+- DE: **Nach Regen** bleibt der Garten einige Stunden in Ruhe. Regen kann auch erst zählen, wenn Sensor und Wetter übereinstimmen.
+- DE: **Frost und Winter:** ein Hinweis, wenn Frost kommt und wenn er vorbei ist, und eine Winterpause ohne Erinnerungen für den Garten.
+- DE: **Summen** für 7 und 30 Tage, eine Zeit zum Trocknen und weitere Sensoren je Zone.
+- DE: Zwei neue Blueprints: vor dem Gießen fragen und ein Gießbericht.
+- DE: Behoben: Bei gemeinsamer Pumpe konnte die andere Zone warnen, dass etwas nicht zugeht.
+
 ## 0.1.0
 - First version: watches pots and garden zones, writes every watering into a log, whoever started it, and warns when something is wrong.
 - Twelve warnings, for example soil too dry, tank empty, valve open too long, pump without power, watered without effect.

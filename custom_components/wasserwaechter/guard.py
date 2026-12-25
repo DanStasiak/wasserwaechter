@@ -29,18 +29,21 @@ from .const import (
     EVENT_WATERED,
     FAIR,
     GOOD,
+    HOSE,
     LOG_DAYS,
     MAX_LOG,
     MAX_ZONES,
+    NOTICES,
     POOR,
     STORAGE_VERSION,
     UNKNOWN,
     WARNINGS,
+    WINTER_DAYS,
 )
-from .zones import SETTINGS, ZONE_CHECKED, presses, slug
+from .zones import SETTINGS, ZONE_CHECKED, presses, settings_checked, slug
 
 if TYPE_CHECKING:
-    from .water import Run
+    from .water import Program, Run
 
 _LOGGER = logging.getLogger(__name__)
 TICK = timedelta(seconds=30)
@@ -98,7 +101,17 @@ class Guard:
         self._below: dict[str, str] = {}
         self.warnings: dict[str, list[str]] = {}
         self.runs: dict[str, Run] = {}
+        # A pump that runs alone, for watering with a hose, by entity
+        self.hoses: dict[str, Run] = {}
+        self.program: Program | None = None
+        self.last_program: dict[str, Any] | None = None
         self.rain_mm: float | None = None
+        # The coldest hour of the next day, and the coldest night in sight
+        self.low_soon: float | None = None
+        self.low_ahead: float | None = None
+        self.last_rain: str | None = None
+        self.winter_since: str | None = None
+        self.notices: list[str] = []
         self.admin_only = False
         self._listeners: list[Callable[[bool], None]] = []
         self._stops: list[Callable[[], None]] = []
@@ -118,12 +131,14 @@ class Guard:
             except vol.Invalid as err:
                 _LOGGER.error("Zone %s could not be read: %s", key, err)
         try:
-            self.settings = SETTINGS(data.get("settings") or {})
+            self.settings = settings_checked(data.get("settings") or {})
         except vol.Invalid as err:
             _LOGGER.error("The settings could not be read: %s", err)
         self.log = [r for r in data.get("log") or [] if isinstance(r, dict)]
         self.opened = list(data.get("opened") or [])
         self._below = dict(data.get("below") or {})
+        self.last_rain = data.get("last_rain")
+        self.winter_since = data.get("winter_since")
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -132,6 +147,8 @@ class Guard:
             "log": self.log,
             "opened": self.opened,
             "below": self._below,
+            "last_rain": self.last_rain,
+            "winter_since": self.winter_since,
         }
 
     @callback
@@ -147,6 +164,9 @@ class Guard:
         """Begin to watch."""
         for key, zone in self.zones.items():
             self._catch_up(key, zone)
+        for row in self.log:
+            if row["zone"] == HOSE and row["end"] is None:
+                row.update(end=row["start"], result="ok", note="interrupted")
         self._follow()
         self._stops = [
             async_track_time_interval(
@@ -199,6 +219,14 @@ class Guard:
         for listener in list(self._listeners):
             listener(log)
 
+    def busy(self) -> list[Run]:
+        """Everything we are watering ourselves."""
+        return [*self.runs.values(), *self.hoses.values()]
+
+    def held(self) -> set[str]:
+        """Devices that are on because of us, right now and on purpose."""
+        return {e for run in self.busy() for e in run.holds}
+
     # ---- zones ----
 
     @callback
@@ -208,7 +236,7 @@ class Guard:
             raise WaterError("not_found")
         if key is None and len(self.zones) >= MAX_ZONES:
             raise WaterError("too_many_zones")
-        if key in self.runs:
+        if key in self.runs or self.program or self.hoses:
             raise WaterError("busy")
         try:
             zone = ZONE_CHECKED(data)
@@ -246,7 +274,7 @@ class Guard:
         """Remove a zone and its log."""
         if key not in self.zones:
             raise WaterError("not_found")
-        if key in self.runs:
+        if key in self.runs or self.program or self.hoses:
             raise WaterError("busy")
         del self.zones[key]
         self._below.pop(key, None)
@@ -260,14 +288,24 @@ class Guard:
     def save_settings(self, data: dict[str, Any]) -> None:
         """Rain sensor and weather."""
         try:
-            self.settings = SETTINGS(data)
+            self.settings = settings_checked(data)
         except vol.Invalid as err:
-            raise WaterError("invalid", str(err)) from err
+            code = "minutes_longest" if "minutes_longest" in str(err) else "invalid"
+            raise WaterError(code, str(err)) from err
+        self._note_winter()
         self.rain_mm = None
         self._follow()
+        self.check()
         self.save()
         self.tell()
         self.hass.async_create_task(self.async_forecast())
+
+    def _note_winter(self) -> None:
+        """Remember since when the garden sleeps."""
+        if not self.settings["winter"]:
+            self.winter_since = None
+        elif self.winter_since is None:
+            self.winter_since = dt_util.utcnow().isoformat()
 
     def export(self) -> dict[str, Any]:
         """Everything that is worth moving to another installation."""
@@ -284,7 +322,7 @@ class Guard:
         """Take over an export. Zones with the same id are replaced."""
         if data.get("app") != DOMAIN or data.get("format") != 1:
             raise WaterError("wrong_file")
-        if self.runs:
+        if self.busy():
             raise WaterError("busy")
         zones: dict[str, dict[str, Any]] = {}
         try:
@@ -294,7 +332,7 @@ class Guard:
                     **ZONE_CHECKED({k: v for k, v in zone.items() if k != "created"}),
                     "created": (created or dt_util.utcnow()).isoformat(),
                 }
-            settings = SETTINGS(data.get("settings") or {})
+            settings = settings_checked(data.get("settings") or {})
             rows = [self._clean_row(r) for r in data.get("log") or []]
         except (vol.Invalid, KeyError, TypeError, ValueError, AttributeError) as err:
             raise WaterError("wrong_file", str(err)) from err
@@ -305,8 +343,13 @@ class Guard:
         if len(outlets) != len(set(outlets)):
             raise WaterError("outlet_used")
         self.zones, self.settings = together, settings
+        self._note_winter()
         known = {r["id"] for r in self.log}
-        new = [r for r in rows if r["zone"] in together and r["id"] not in known]
+        new = [
+            r
+            for r in rows
+            if (r["zone"] in together or r["zone"] == HOSE) and r["id"] not in known
+        ]
         self.log = sorted(self.log + new, key=lambda r: r["start"])
         self._trim()
         for key in zones:
@@ -348,7 +391,7 @@ class Guard:
         if self._unfollow:
             self._unfollow()
             self._unfollow = None
-        watched = {self.settings["rain"], self.settings["weather"]}
+        watched = {self.settings[k] for k in ("rain", "weather", "outside")}
         for zone in self.zones.values():
             watched.update(
                 zone[k]
@@ -363,6 +406,7 @@ class Guard:
                 )
             )
             watched.update(zone["faults"])
+            watched.update(zone["extras"])
         watched.discard("")
         if watched:
             self._unfollow = async_track_state_change_event(
@@ -432,6 +476,12 @@ class Guard:
     def _row(
         self, key: str, zone: dict[str, Any], at: datetime, by: str
     ) -> dict[str, Any]:
+        return self.add_row(key, at, by, self.moisture(zone))
+
+    def add_row(
+        self, key: str, at: datetime, by: str, before: float | None = None
+    ) -> dict[str, Any]:
+        """Begin a new line in the log."""
         row = {
             "id": secrets.token_hex(6),
             "zone": key,
@@ -441,7 +491,7 @@ class Guard:
             "presses": None,
             "minutes": None,
             "litres": None,
-            "before": self.moisture(zone),
+            "before": before,
             "after": None,
             "result": None,
             "note": "",
@@ -518,18 +568,45 @@ class Guard:
 
     def raining(self) -> bool:
         """It rains now."""
+        says: list[bool] = []
         if rain := self.settings["rain"]:
             state = self.hass.states.get(rain)
             if state and state.state not in GONE:
                 value = number(state)
-                return value > 0 if value is not None else state.state == "on"
-        weather = self.settings["weather"]
-        state = self.hass.states.get(weather) if weather else None
-        return state is not None and state.state in RAINY
+                says.append(value > 0 if value is not None else state.state == "on")
+        weather = self.hass.states.get(self.settings["weather"] or "x.x")
+        if weather and (not says or self.settings["rain_both"]):
+            says.append(weather.state in RAINY)
+        return bool(says) and all(says)
+
+    def rained(self) -> bool:
+        """The last rain is not long ago."""
+        last = when(self.last_rain)
+        hold = timedelta(hours=self.settings["rain_hold"])
+        return last is not None and dt_util.utcnow() - last < hold
 
     def rain_soon(self) -> bool:
         """Enough rain is expected."""
         return self.rain_mm is not None and self.rain_mm >= self.settings["rain_mm"]
+
+    def outside(self) -> float | None:
+        """The temperature outside in °C."""
+        if sensor := self.settings["outside"]:
+            state = self.hass.states.get(sensor)
+            value = number(state)
+            unit = state.attributes.get("unit_of_measurement") if state else None
+        else:
+            state = self.hass.states.get(self.settings["weather"] or "x.x")
+            value = state.attributes.get("temperature") if state else None
+            unit = state.attributes.get("temperature_unit") if state else None
+        if not isinstance(value, (int, float)):
+            return None
+        return round((value - 32) / 1.8, 1) if unit == "°F" else float(value)
+
+    def frosty(self) -> bool:
+        """Cold enough to burst a hose that is full of water."""
+        value = self.outside()
+        return value is not None and value <= self.settings["frost"]
 
     def light_off(self, zone: dict[str, Any]) -> bool:
         """The plants sleep."""
@@ -551,6 +628,52 @@ class Guard:
         """Presses, or waterings of a valve."""
         return sum(row["presses"] or 1 for row in self.today(key))
 
+    def total(self, key: str, days: int) -> dict[str, Any]:
+        """Waterings of the last days, today included."""
+        start = dt_util.start_of_local_day() - timedelta(days=days - 1)
+        rows = [r for r in self.log if r["zone"] == key and when(r["start"]) >= start]
+        return {
+            "count": len(rows),
+            "presses": sum(r["presses"] or 0 for r in rows),
+            "minutes": round(
+                sum(r["minutes"] or 0 for r in rows if not r["presses"]), 1
+            ),
+            "litres": round(sum(r["litres"] or 0 for r in rows), 2),
+        }
+
+    def pumps(self) -> list[dict[str, Any]]:
+        """Every pump once, for watering with a hose."""
+        found = []
+        for entity_id in dict.fromkeys(
+            z["pump"] for z in self.zones.values() if z["pump"]
+        ):
+            state = self.hass.states.get(entity_id)
+            run = self.hoses.get(entity_id)
+            found.append(
+                {
+                    "id": entity_id,
+                    "name": state.name if state else entity_id,
+                    "on": is_open(state),
+                    "run": run.as_dict() if run else None,
+                    "hard": self.pump_blockers(entity_id),
+                }
+            )
+        return found
+
+    def pump_blockers(self, entity_id: str) -> list[str]:
+        """Why the pump may not run alone."""
+        hard, state = [], self.hass.states.get(entity_id)
+        zones = {k: z for k, z in self.zones.items() if z["pump"] == entity_id}
+        if state is None or state.state == "unavailable":
+            hard.append("pump_gone")
+        if any(self.tank_empty(z) for z in zones.values()):
+            hard.append("tank_empty")
+        if entity_id not in self.hoses and is_open(state):
+            hard.append("pump_on")
+        elif any(k in self.runs for k in zones):
+            hard.append("pump_busy")
+        return hard
+
     # ---- judging ----
 
     async def async_tick(self, *_: Any) -> None:
@@ -561,7 +684,7 @@ class Guard:
             self.save()
         self.tell(changed)
         for entity_id in list(self.opened):
-            if any(entity_id in run.holds for run in self.runs.values()):
+            if entity_id in self.held():
                 continue
             state = self.hass.states.get(entity_id)
             if state is None or state.state in GONE:
@@ -638,19 +761,21 @@ class Guard:
         pump = get(zone["pump"]) if zone["pump"] else None
         flows = not presses(zone) and is_open(outlet)
 
-        if key not in self.runs:
-            if any(
-                e in self.opened and is_open(get(e))
-                for e in (zone["outlet"], zone["pump"])
-            ):
-                found.append("stuck_open")
+        left = set(self.opened) - self.held()
+        if any(e in left and is_open(get(e)) for e in (zone["outlet"], zone["pump"])):
+            found.append("stuck_open")
         if flows and self.age(outlet) > zone["longest"]:
             found.append("open_long")
         if zone["pump_power"] and is_open(pump) and self.age(pump) >= 2:
             power = number(get(zone["pump_power"]))
             if power is not None and power < zone["pump_min_w"]:
                 found.append("pump_idle")
-        if is_open(pump) and self.age(pump) >= 2:
+        # With a hose the pump may well run alone for a while.
+        if (
+            is_open(pump)
+            and zone["pump"] not in self.held()
+            and self.age(pump) >= self.settings["pump_longest"]
+        ):
             sharing = [k for k, z in self.zones.items() if z["pump"] == zone["pump"]]
             # Only the first zone of a shared pump speaks up.
             if sharing[0] == key and not any(
@@ -672,8 +797,9 @@ class Guard:
         ):
             found.append("no_effect")
 
+        asleep = zone["kind"] == "garden" and self.settings["winter"]
         value = self.moisture(zone)
-        if zone["moisture"] and value is None:
+        if zone["moisture"] and value is None and not asleep:
             state = get(zone["moisture"])
             if state is None or self.age(state) >= 30:
                 found.append("probe_gone")
@@ -684,8 +810,8 @@ class Guard:
                 row["end"] is None
                 or now - when(row["end"]) < timedelta(minutes=self.settle(zone))
             )
-            asleep = self.light_off(zone) and hours < 24
-            if hours >= zone["dry_hours"] and not fresh and not asleep:
+            dark = self.light_off(zone) and hours < 24
+            if hours >= zone["dry_hours"] and not (fresh or dark or asleep):
                 found.append("dry")
         elif value is not None:
             self._below.pop(key, None)
@@ -696,7 +822,7 @@ class Guard:
             outlet is None or (outlet.state == "unavailable" and self.age(outlet) >= 10)
         ):
             found.append("outlet_gone")
-        if zone["max_days"]:
+        if zone["max_days"] and not asleep:
             last = when((row or {}).get("start") or zone["created"])
             if last and now - last > timedelta(days=zone["max_days"]):
                 found.append("not_watered")
@@ -705,6 +831,9 @@ class Guard:
     @callback
     def check(self) -> None:
         """Work out all warnings and announce new ones."""
+        if self.raining():
+            self.last_rain = dt_util.utcnow().isoformat()
+        self._check_season()
         for key, zone in self.zones.items():
             old, new = self.warnings.get(key, []), self._check_zone(key, zone)
             self.warnings[key] = new
@@ -719,6 +848,39 @@ class Guard:
                             "level": WARNINGS[kind],
                         },
                     )
+
+    def _check_season(self) -> None:
+        """Frost is coming, or the winter is over."""
+        found, frost = [], self.settings["frost"]
+        garden = any(z["kind"] == "garden" and z["outlet"] for z in self.zones.values())
+        if garden and not self.settings["winter"]:
+            if self.low_soon is not None and self.low_soon <= frost:
+                found.append("frost_soon")
+        elif garden and self.low_ahead is not None and self.low_ahead > frost + 2:
+            since = when(self.winter_since)
+            if since and dt_util.utcnow() - since > timedelta(days=WINTER_DAYS):
+                found.append("spring")
+        for kind in found:
+            if kind not in self.notices:
+                self.hass.bus.async_fire(
+                    EVENT_WARNING,
+                    {
+                        "zone": None,
+                        "zone_name": "Wasserwächter",
+                        "warning": kind,
+                        "level": NOTICES[kind],
+                    },
+                )
+        self.notices = found
+
+    def advice(self, key: str) -> str:
+        """water, wait or ok, from the moisture and everything that speaks against it."""
+        zone = self.zones[key]
+        value = self.moisture(zone)
+        if value is None or not zone["start"] or value >= zone["start"]:
+            return "ok"
+        hard, soft = self.blockers(key)
+        return "wait" if hard or soft else "water"
 
     def level(self, key: str) -> str:
         """The face of the guardian for one zone."""
@@ -738,8 +900,24 @@ class Guard:
         """Add up the rain of the next hours."""
         weather = self.settings["weather"]
         if not weather or self.hass.states.get(weather) is None:
-            self.rain_mm = None
+            self.rain_mm = self.low_soon = self.low_ahead = None
             return
+        unit = self.hass.states.get(weather).attributes.get("temperature_unit")
+
+        def low(rows: list[dict[str, Any]], key: str, days: float) -> float | None:
+            until = dt_util.utcnow() + timedelta(days=days)
+            values = [
+                float(r[key])
+                for r in rows
+                if r.get(key) is not None
+                and (at := when(r.get("datetime")))
+                and at <= until
+            ]
+            if not values:
+                return None
+            return round((min(values) - 32) / 1.8, 1) if unit == "°F" else min(values)
+
+        lows: dict[str, float | None] = {}
         now, total = dt_util.utcnow(), None
         for kind in ("hourly", "daily"):
             try:
@@ -753,6 +931,13 @@ class Guard:
             except (HomeAssistantError, vol.Invalid):
                 continue
             rows = ((answer or {}).get(weather) or {}).get("forecast") or []
+            if kind == "hourly":
+                lows["soon"] = low(rows, "temperature", 1)
+            else:
+                lows["night"] = low(rows, "templow", 1)
+                lows["ahead"] = low(rows, "templow", 10)
+            if total is not None:
+                continue
             hours = RAIN_HOURS if kind == "hourly" else 0
             amounts = [
                 float(r.get("precipitation") or 0)
@@ -766,8 +951,11 @@ class Guard:
             ]
             if amounts:
                 total = round(sum(amounts), 1)
-                break
         self.rain_mm = total
+        soon = [v for v in (lows.get("soon"), lows.get("night")) if v is not None]
+        self.low_soon = min(soon) if soon else None
+        self.low_ahead = lows.get("ahead")
+        self.check()
         self.tell()
 
     # ---- switching ----
@@ -814,6 +1002,9 @@ class Guard:
                     "litres_today": round(sum(r["litres"] or 0 for r in rows), 2),
                     "hard": hard,
                     "soft": soft,
+                    "advice": self.advice(key),
+                    "week": self.total(key, 7),
+                    "month": self.total(key, 30),
                 }
             )
         return {
@@ -821,6 +1012,14 @@ class Guard:
             "settings": self.settings,
             "raining": self.raining(),
             "rain_mm": self.rain_mm,
+            "outside": self.outside(),
+            "frosty": self.frosty(),
+            "low_soon": self.low_soon,
+            "rained": self.rained(),
+            "notices": self.notices,
+            "pumps": self.pumps(),
+            "program": self.program.as_dict() if self.program else None,
+            "last_program": self.last_program,
         }
 
     def blockers(self, key: str, running: bool = False) -> tuple[list[str], list[str]]:
@@ -844,8 +1043,9 @@ class Guard:
         if not running:
             if key in self.runs or (not press and is_open(outlet)):
                 hard.append("busy")
-            elif zone["pump"] and any(
-                self.zones[k]["pump"] == zone["pump"] for k in self.runs
+            elif zone["pump"] and (
+                zone["pump"] in self.hoses
+                or any(self.zones[k]["pump"] == zone["pump"] for k in self.runs)
             ):
                 hard.append("pump_busy")
             row = self.last_row(key)
@@ -857,11 +1057,19 @@ class Guard:
                 second and zone["wet2"] and second >= zone["wet2"]
             ):
                 soft.append("wet")
+            if end and dt_util.utcnow() - end < timedelta(hours=zone["dry_back"]):
+                soft.append("dry_back")
             if zone["kind"] == "garden":
+                if self.settings["winter"]:
+                    soft.append("winter")
+                if self.frosty():
+                    soft.append("frost")
                 if self.raining():
                     soft.append("raining")
                 elif self.rain_soon():
                     soft.append("rain_soon")
+                elif self.rained():
+                    soft.append("rained")
             if self.light_off(zone):
                 soft.append("light_off")
             if zone["latest"] and dt_util.now().strftime("%H:%M") >= zone["latest"]:

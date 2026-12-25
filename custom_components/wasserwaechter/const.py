@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "wasserwaechter"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 STORAGE_VERSION = 1
 CONF_ADMIN_ONLY = "admin_only"
 URL_STATIC = "/wasserwaechter_static"
@@ -29,7 +29,12 @@ WARNINGS = {
     "not_watered": FAIR,
 }
 
+# For the whole house
+NOTICES = {"frost_soon": FAIR, "spring": FAIR}
+WINTER_DAYS = 45
+
 PRESS_DOMAINS = ("button", "input_button")
+HOSE = "hose"
 OPEN_DOMAINS = ("switch", "valve", "input_boolean")
 
 MAX_ZONES = 60

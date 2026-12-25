@@ -6,6 +6,12 @@
         "state": {
           "on": "mdi:water"
         }
+      },
+      "season": {
+        "default": "mdi:sprout",
+        "state": {
+          "on": "mdi:snowflake-alert"
+        }
       }
     },
     "button": {
@@ -26,6 +32,17 @@
       },
       "waterings_today": {
         "default": "mdi:counter"
+      },
+      "waterings_week": {
+        "default": "mdi:calendar-week"
+      }
+    },
+    "switch": {
+      "winter": {
+        "default": "mdi:snowflake-off",
+        "state": {
+          "on": "mdi:snowflake"
+        }
       }
     }
   },
@@ -33,11 +50,17 @@
     "ask_ai": {
       "service": "mdi:robot-happy"
     },
+    "run_pump": {
+      "service": "mdi:water-pump"
+    },
     "stop": {
       "service": "mdi:water-off"
     },
     "water": {
       "service": "mdi:watering-can"
+    },
+    "water_all": {
+      "service": "mdi:sprinkler-variant"
     }
   }
 }

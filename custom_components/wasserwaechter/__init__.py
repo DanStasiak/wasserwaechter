@@ -27,7 +27,12 @@ from .const import CONF_ADMIN_ONLY, DOMAIN, URL_STATIC, VERSION
 from .guard import Guard, WaterError
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
+PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 SCHEMA_WATER = vol.Schema(
     {
@@ -39,6 +44,20 @@ SCHEMA_WATER = vol.Schema(
             vol.Coerce(int), vol.Range(min=1, max=20)
         ),
         vol.Optional("use_pump", default=True): cv.boolean,
+    }
+)
+SCHEMA_ALL = vol.Schema(
+    {
+        vol.Optional("zones"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("use_pump", default=True): cv.boolean,
+    }
+)
+SCHEMA_PUMP = vol.Schema(
+    {
+        vol.Optional("pump"): cv.entity_id,
+        vol.Optional("minutes"): vol.All(
+            vol.Coerce(float), vol.Range(min=0.1, max=240)
+        ),
     }
 )
 SCHEMA_AI = vol.Schema({vol.Required("zone"): cv.string})
@@ -85,6 +104,19 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             pump=call.data["use_pump"],
         )
 
+    async def do_all(call: ServiceCall) -> None:
+        guard, names = loaded(), call.data.get("zones")
+        order = None if names is None else [find_zone(guard, n) for n in names]
+        water.start_all(guard, order, pump=call.data["use_pump"])
+
+    async def do_pump(call: ServiceCall) -> None:
+        guard = loaded()
+        pumps = [p["id"] for p in guard.pumps()]
+        pump = call.data.get("pump") or (pumps[0] if len(pumps) == 1 else None)
+        if pump is None:
+            raise ServiceValidationError("Say which pump")
+        water.start_pump(guard, pump, call.data.get("minutes"))
+
     async def do_stop(_call: ServiceCall) -> None:
         if left := await water.stop_all(loaded()):
             raise HomeAssistantError(f"Still open: {', '.join(left)}")
@@ -94,6 +126,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return await ai.async_ask(hass, guard, find_zone(guard, call.data["zone"]))
 
     async_register_admin_service(hass, DOMAIN, "water", do_water, SCHEMA_WATER)
+    async_register_admin_service(hass, DOMAIN, "water_all", do_all, SCHEMA_ALL)
+    async_register_admin_service(hass, DOMAIN, "run_pump", do_pump, SCHEMA_PUMP)
     async_register_admin_service(hass, DOMAIN, "stop", do_stop, vol.Schema({}))
     async_register_admin_service(
         hass,

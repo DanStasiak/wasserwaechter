@@ -86,6 +86,12 @@ ZONE = vol.Schema(
         vol.Optional("flow", default=0): _number(0, 1000),
         vol.Optional("planting", default=""): vol.All(str, vol.Length(max=120)),
         vol.Optional("ai", default=True): bool,
+        # Hours the soil should dry before the next watering
+        vol.Optional("dry_back", default=0): _number(0, 240),
+        # More sensors to show, for example soil temperature or conductivity
+        vol.Optional("extras", default=list): vol.All(
+            [_entity(*_SENSOR, "binary_sensor")], vol.Length(max=10)
+        ),
     }
 )
 
@@ -108,8 +114,28 @@ SETTINGS = vol.Schema(
         vol.Optional("rain", default=""): _entity("binary_sensor", *_SENSOR),
         vol.Optional("weather", default=""): _entity("weather"),
         vol.Optional("rain_mm", default=3): _number(0.1, 100),
+        vol.Optional("outside", default=""): _entity(*_SENSOR),
+        # Rain counts only when the sensor and the weather agree (dew wets a sensor)
+        vol.Optional("rain_both", default=False): bool,
+        # Hours after the last rain in which the garden needs no water
+        vol.Optional("rain_hold", default=8): _number(0, 240),
+        # The garden sleeps: pump drained, hoses inside
+        vol.Optional("winter", default=False): bool,
+        vol.Optional("frost", default=3): _number(-20, 15),
+        # Pause between two zones when everything is watered in turn
+        vol.Optional("between", default=1): _number(0, 120),
+        vol.Optional("pump_minutes", default=15): _number(1, 240),
+        vol.Optional("pump_longest", default=60): _number(1, 240),
     }
 )
+
+
+def settings_checked(data: Any) -> dict[str, Any]:
+    """Check the settings, also against each other."""
+    values = SETTINGS(data)
+    if values["pump_minutes"] > values["pump_longest"]:
+        raise vol.Invalid("minutes_longest")
+    return values
 
 
 def presses(zone: dict[str, Any]) -> bool:

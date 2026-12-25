@@ -135,6 +135,31 @@ async def ws_water(hass, guard, connection, msg):
     )
 
 
+@_command(
+    "water_all",
+    {
+        vol.Required("zones"): [str],
+        vol.Optional("pump", default=True): bool,
+        vol.Optional("sure", default=False): bool,
+    },
+)
+async def ws_water_all(hass, guard, connection, msg):
+    """Several zones, one after the other."""
+    water.start_all(guard, msg["zones"], pump=msg["pump"], sure=msg["sure"])
+
+
+@_command(
+    "pump",
+    {
+        vol.Required("pump"): str,
+        vol.Optional("minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=240)),
+    },
+)
+async def ws_pump(hass, guard, connection, msg):
+    """The pump alone, for a hose."""
+    water.start_pump(guard, msg["pump"], msg.get("minutes"))
+
+
 @_command("stop")
 async def ws_stop(hass, guard, connection, msg):
     """Close everything."""
@@ -170,6 +195,8 @@ def async_register(hass: HomeAssistant) -> None:
         ws_delete_zone,
         ws_save_settings,
         ws_water,
+        ws_water_all,
+        ws_pump,
         ws_stop,
         ws_ask_ai,
         ws_export,

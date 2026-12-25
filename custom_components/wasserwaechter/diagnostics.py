@@ -11,7 +11,7 @@ from . import ai
 from .const import DOMAIN, VERSION
 
 _LINKS = ("outlet", "pump", "pump_power", "moisture", "moisture2", "tank", "light")
-_PRIVATE = {"name", "planting", "created", "faults", *_LINKS}
+_PRIVATE = {"name", "planting", "created", "faults", "extras", *_LINKS}
 
 
 async def async_get_config_entry_diagnostics(

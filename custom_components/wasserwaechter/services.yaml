@@ -15,6 +15,25 @@ water:
       default: true
       selector:
         boolean:
+water_all:
+  fields:
+    zones:
+      example: "[Lawn, Hedge]"
+      selector:
+        object:
+    use_pump:
+      default: true
+      selector:
+        boolean:
+run_pump:
+  fields:
+    pump:
+      selector:
+        entity:
+          domain: [switch, input_boolean]
+    minutes:
+      selector:
+        number: {min: 0.5, max: 240, step: 0.5, mode: box, unit_of_measurement: min}
 stop:
 ask_ai:
   fields:

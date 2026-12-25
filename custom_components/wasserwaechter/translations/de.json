@@ -33,6 +33,14 @@
       },
       "running": {
         "name": "Bewässerung"
+      },
+      "season": {
+        "name": "Saison-Erinnerung"
+      }
+    },
+    "switch": {
+      "winter": {
+        "name": "Winterpause"
       }
     },
     "button": {
@@ -54,6 +62,9 @@
       },
       "waterings_today": {
         "name": "Gießvorgänge heute"
+      },
+      "waterings_week": {
+        "name": "Gießvorgänge in 7 Tagen"
       },
       "litres_today": {
         "name": "Wasser heute"
@@ -80,6 +91,34 @@
         "use_pump": {
           "name": "Pumpe benutzen",
           "description": "Aus: Das Wasser kommt aus der Leitung."
+        }
+      }
+    },
+    "water_all": {
+      "name": "Mehrere Zonen nacheinander gießen",
+      "description": "Jede Zone für ihre übliche Dauer, mit Pause dazwischen. Lehnt eine Prüfung eine Zone ab, wird sie übersprungen.",
+      "fields": {
+        "zones": {
+          "name": "Zonen",
+          "description": "Namen in dieser Reihenfolge. Leer: alle Gartenzonen mit Ventil."
+        },
+        "use_pump": {
+          "name": "Pumpe benutzen",
+          "description": "Aus: Das Wasser kommt aus der Leitung."
+        }
+      }
+    },
+    "run_pump": {
+      "name": "Nur die Pumpe laufen lassen",
+      "description": "Zum Gießen mit dem Schlauch. Sie schaltet von selbst ab.",
+      "fields": {
+        "pump": {
+          "name": "Pumpe",
+          "description": "Nur nötig, wenn es mehrere gibt."
+        },
+        "minutes": {
+          "name": "Minuten",
+          "description": "Leer: die übliche Dauer aus den Einstellungen."
         }
       }
     },
