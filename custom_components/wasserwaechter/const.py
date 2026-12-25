@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 DOMAIN = "wasserwaechter"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 STORAGE_VERSION = 1
 CONF_ADMIN_ONLY = "admin_only"
 URL_STATIC = "/wasserwaechter_static"
+
+# Open pages. They outlive a reload of the integration.
+PAGES = f"{DOMAIN}_pages"
 
 EVENT_WATERED = f"{DOMAIN}_watered"
 EVENT_WARNING = f"{DOMAIN}_warning"

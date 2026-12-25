@@ -559,6 +559,15 @@ async def test_page_commands(hass, entry, hass_ws_client, hass_read_only_access_
     assert hass.data[DOMAIN].winter_since
     bad["zones"]["bed"]["outlet"] = "lock.door"
     assert (await call(ws, type="wasserwaechter/import", data=bad))["error"]["code"] == "wrong_file"
+    # an open page follows a reload of the integration
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    hass.data[DOMAIN].delete_zone("pot")
+    for _ in range(20):
+        event = await ws.receive_json()
+        if event["type"] == "event" and [z["id"] for z in event["event"]["zones"]] == ["bed"]:
+            break
+    else:
+        raise AssertionError("the page did not follow")
     guest = await hass_ws_client(hass, hass_read_only_access_token)
     assert (await call(guest, type="wasserwaechter/subscribe"))["success"]
     for kind in ("stop", "export"):

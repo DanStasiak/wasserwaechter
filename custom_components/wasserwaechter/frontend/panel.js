@@ -446,7 +446,7 @@ class WasserwaechterPanel extends HTMLElement {
   }
   async _changed(e) {
     if (e.target.id !== "file") return; const file = e.target.files[0]; e.target.value = ""; if (!file) return;
-    try { let data; try { data = JSON.parse(await file.text()); } catch (x) { throw { code: "wrong_file" }; } const r = await this._ws("import", { data }); this._say(this.t("impOk", r.zones, r.log), true); } catch (x) { this._say(this._err(x)); }
+    try { let data; try { data = JSON.parse(await file.text()); } catch (x) { throw { code: "wrong_file" }; } const r = await this._ws("import", { data }); this._d.close(); this._flash(false, this.t("impOk", r.zones, r.log)); } catch (x) { this._say(this._err(x)); }
   }
   async _submit(f) {
     const go = f.querySelector(".btn.go"), kind = f.dataset.form, num = (v) => (v === "" ? null : Number(v)); if (go.disabled) return; const data = {};

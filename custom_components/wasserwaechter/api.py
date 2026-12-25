@@ -12,7 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 
 from . import ai, water
-from .const import DOMAIN, LOG_SENT, VERSION
+from .const import DOMAIN, LOG_SENT, PAGES, VERSION
 from .guard import Guard, WaterError
 
 GATHER = 0.3
@@ -59,7 +59,9 @@ async def ws_subscribe(hass, guard, connection, msg):
     """Everything now, then every change. Quick changes are gathered."""
     waiting: dict[str, Any] = {"stop": None, "log": False}
 
-    def message(log: bool) -> dict[str, Any]:
+    pages = hass.data.setdefault(PAGES, [])
+
+    def message(guard: Guard, log: bool) -> dict[str, Any]:
         data = guard.snapshot()
         data.update(
             version=VERSION, can_write=connection.user.is_admin, ai=ai.available(hass)
@@ -71,8 +73,11 @@ async def ws_subscribe(hass, guard, connection, msg):
     @callback
     def send(_now: Any) -> None:
         waiting["stop"] = None
+        # After a reload of the integration there is a new guardian.
+        if (guard := hass.data.get(DOMAIN)) is None:
+            return
         log, waiting["log"] = waiting["log"], False
-        connection.send_event(msg["id"], message(log))
+        connection.send_event(msg["id"], message(guard, log))
 
     @callback
     def changed(log: bool) -> None:
@@ -80,11 +85,12 @@ async def ws_subscribe(hass, guard, connection, msg):
         if waiting["stop"] is None:
             waiting["stop"] = async_call_later(hass, GATHER, send)
 
-    remove = guard.listen(changed)
+    pages.append(changed)
 
     @callback
     def end() -> None:
-        remove()
+        if changed in pages:
+            pages.remove(changed)
         if waiting["stop"]:
             waiting["stop"]()
             waiting["stop"] = None

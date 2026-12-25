@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+- Fixed: tapping Save after loading a file put the old settings for rain, weather and winter back. The window now closes by itself after loading.
+- Fixed: the weather was read only up to an hour after loading a file, and an open page did not follow a reload of the integration.
+- DE: Behoben: Wer nach dem Laden einer Datei auf Speichern tippte, setzte die alten Einstellungen für Regen, Wetter und Winter zurück. Das Fenster schließt sich nach dem Laden jetzt von selbst.
+- DE: Behoben: Nach dem Laden einer Datei wurde das Wetter erst bis zu eine Stunde später gelesen, und eine offene Seite folgte einem Neuladen der Integration nicht.
+
 ## 0.2.0
 - **Water everything:** garden zones one after the other, with a pause in between.
 - **Pump only,** for a hose or a can. It switches off by itself.

@@ -34,6 +34,7 @@ from .const import (
     MAX_LOG,
     MAX_ZONES,
     NOTICES,
+    PAGES,
     POOR,
     STORAGE_VERSION,
     UNKNOWN,
@@ -181,6 +182,7 @@ class Guard:
             async_call_later(self.hass, 20, self.async_forecast),
         ]
         await self.async_tick()
+        self.tell(True)
 
     @callback
     def stop_watching(self) -> None:
@@ -216,7 +218,7 @@ class Guard:
     @callback
     def tell(self, log: bool = False) -> None:
         """Tell the page and the entities."""
-        for listener in list(self._listeners):
+        for listener in [*self._listeners, *self.hass.data.get(PAGES, ())]:
             listener(log)
 
     def busy(self) -> list[Run]:
@@ -359,6 +361,7 @@ class Guard:
         self.check()
         self.save()
         self.tell(True)
+        self.hass.async_create_task(self.async_forecast())
         return {"zones": len(zones), "log": len(new)}
 
     @staticmethod
