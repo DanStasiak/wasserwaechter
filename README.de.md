@@ -1,0 +1,94 @@
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/custom_components/wasserwaechter/brand/icon@2x.png" width="130" alt="Wasserwächter"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/mascot-faces.png" width="360" alt="Der Wächter mit fünf Gesichtern"></p>
+
+# Wasserwächter für Home Assistant
+
+[![Validate](https://github.com/DanStasiak/wasserwaechter/actions/workflows/validate.yml/badge.svg)](https://github.com/DanStasiak/wasserwaechter/actions/workflows/validate.yml)
+[![Release](https://img.shields.io/github/v/release/DanStasiak/wasserwaechter)](https://github.com/DanStasiak/wasserwaechter/releases)
+![Home Assistant 2026.10+](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-41BDF5.svg)
+[![License: MIT](https://img.shields.io/github/license/DanStasiak/wasserwaechter)](LICENSE)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dstasiak)
+
+🇬🇧 [English version](README.md)
+
+**Der Gießwächter für Home Assistant.** Er passt auf Töpfe und Garten auf, schreibt jedes Gießen mit und sagt dir, wenn etwas nicht stimmt: Erde zu trocken, Tank leer, Ventil offen geblieben oder Wasser, das nie bei der Pflanze ankam.
+
+Deine eigenen Automationen gießen weiter wie bisher. **Wasserwächter gießt nie von selbst.**
+
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/overview.webp" width="720" alt="Übersicht mit vier Zonen"></p>
+
+[![Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DanStasiak&repository=wasserwaechter&category=integration)
+
+## Installieren
+1. Öffne in Home Assistant den Marketplace, füge `https://github.com/DanStasiak/wasserwaechter` über den Link hinzu (Typ: Integration) und installiere **Wasserwächter**.
+2. Starte Home Assistant neu.
+3. Einstellungen → Geräte & Dienste → Integration hinzufügen → **Wasserwächter**.
+4. Öffne Wasserwächter in der Seitenleiste und tippe auf **Zone hinzufügen**.
+
+Ohne Marketplace: Kopiere `custom_components/wasserwaechter` in deinen Ordner `config/custom_components` und starte neu.
+
+## Was du brauchst
+Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt. Ein Feuchtefühler macht es viel besser, ist aber nicht nötig. Die Marke ist egal.
+
+| Art | So wird gezählt |
+|---|---|
+| Ventil oder Schalter | Minuten, die es offen ist |
+| Taster (Tropfgerät mit festen Portionen) | Portionen; dicht aufeinander folgende zählen als ein Gießvorgang |
+
+## Was es kann
+- **Protokoll:** jedes Gießen mit Menge und Feuchte vorher und nachher, egal ob Automation, Wandschalter oder Mensch.
+- **Jetzt tun:** in klaren Worten, was nicht stimmt und was hilft.
+- **Verläufe:** Bodenfeuchte über 48 Stunden oder 14 Tage, mit jedem Gießvorgang.
+- **Regen:** ein Regensensor oder dein Wetter. Gartenzonen raten dann vom Gießen ab.
+- **Von Hand gießen:** nach Minuten, Portionen oder bis die Erde feucht genug ist, auf Wunsch mit Zisternenpumpe.
+- **Alles Wasser stoppen:** Ein Knopf schließt alle Ventile und Pumpen.
+- **KI-Rat:** Hast du in Home Assistant eine KI eingerichtet, liest sie das Protokoll und nennt einen nächsten Schritt.
+- **Familie:** schreibt auf Wunsch jedes Gießen ins Pflegeprotokoll von [Blattwächter](https://github.com/DanStasiak/blattwaechter). Für die Luft gibt es [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha).
+- Deutsch und Englisch, hell und dunkel, Handy und Schreibtisch, eigenes Fenster.
+
+| Eine Zone | Handy, dunkel |
+|---|---|
+| <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/zone.webp" width="520" alt="Eine Zone mit Verlauf, Messwerten und Grenzen"> | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/phone-dark-de.webp" width="190" alt="Handy"> |
+
+## Warnungen
+| Warnung | Wann |
+|---|---|
+| `dry` | seit Stunden unter deinem Startwert, und niemand hat gegossen |
+| `no_effect` | gegossen, aber der Fühler stieg nicht |
+| `open_long` | ein Ventil ist länger offen als deine Grenze |
+| `stuck_open` | etwas, das Wasserwächter geöffnet hat, geht nicht zu |
+| `pump_idle` | die Pumpe ist an, braucht aber keinen Strom |
+| `pump_alone` | die Pumpe läuft, obwohl alle ihre Ventile zu sind |
+| `tank_empty` | der Tank ist leer |
+| `fault` | ein Störungssensor deines Geräts ist an |
+| `too_many` | heute öfter gegossen, als du erlaubst |
+| `probe_gone` | der Fühler liefert keinen echten Wert (0 und 100 zählen nicht) |
+| `outlet_gone` | Ventil oder Taster antwortet nicht |
+| `not_watered` | länger kein Wasser, als du eingestellt hast |
+
+## Sicherheit
+- Gegossen wird nur, wenn du tippst oder eine von dir gebaute Automation `wasserwaechter.water` aufruft.
+- Störung, leerer Tank, fehlender Fühler am Tropfgerät, Pause und Tagesgrenze lassen sich nicht übergehen. Regen, feuchte Erde, Dunkelheit und späte Stunde schon, nach einem klaren Ja.
+- Ein Ventil schließt nach Zeit, nie später als deine harte Grenze. Das Schließen wird geprüft und wiederholt.
+- Was Wasserwächter öffnet, wird vorher notiert. Nach Absturz oder Neustart wird es wieder geschlossen.
+- Ist Home Assistant selbst aus, kann keine Software ein Ventil schließen. Stelle auch im Gerät eine automatische Abschaltzeit ein, falls es eine hat.
+
+Nutzung auf eigene Gefahr. Bleib in der Nähe, wenn du neue Geräte ausprobierst.
+
+## Für Automationen
+Jede Zone ist ein Gerät mit **Zustand** (gut, mittel, schlecht), **Aufmerksamkeit** (Attribut `reasons`), **Bewässerung**, **Zuletzt gegossen**, **Gießvorgänge heute** und **Wasser heute**. Dazu kommt ein Knopf **Alles Wasser stoppen**.
+
+Aktionen: `wasserwaechter.water`, `wasserwaechter.stop`, `wasserwaechter.ask_ai`. Ereignisse: `wasserwaechter_warning`, `wasserwaechter_watered`.
+
+Blueprints: [Zone braucht Aufmerksamkeit](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fattention.yaml) · [Zone wurde gegossen](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fwatered.yaml)
+
+## Datenschutz
+Alles bleibt in deinem Home Assistant. Nichts wird von außen geladen. Nur wenn du auf **KI fragen** tippst, gehen Messwerte und letzte Gießvorgänge dieser Zone an die KI deiner Wahl. Die Diagnosedatei enthält Grenzen und Zustände, keine Namen.
+
+## Umzug
+Einstellungen → **Als Datei speichern**, dann auf dem anderen Home Assistant **Datei laden**. Zonen, Grenzen und Protokoll kommen mit.
+
+## Als Nächstes
+Automatisches Gießen durch Wasserwächter selbst ist geplant, sobald sich das Beobachten bewährt hat.
+
+[Änderungen](CHANGELOG.md) · [Hilfe](SUPPORT.md) · [MIT-Lizenz](LICENSE) · [Kaffee spendieren](https://buymeacoffee.com/dstasiak)

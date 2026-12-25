@@ -1,0 +1,109 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Wasserwächter",
+        "data": {
+          "admin_only": "Only administrators may open it"
+        },
+        "data_description": {
+          "admin_only": "Off: everyone in the house can look. Only administrators can water, stop or change settings, either way."
+        },
+        "description": "Watches your pots and your garden, writes down every watering and warns you when something is wrong. It never waters on its own."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Wasserwächter",
+        "data": {
+          "admin_only": "Only administrators may open it"
+        },
+        "data_description": {
+          "admin_only": "Off: everyone in the house can look. Only administrators can water, stop or change settings, either way."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "attention": {
+        "name": "Attention"
+      },
+      "running": {
+        "name": "Watering"
+      }
+    },
+    "button": {
+      "stop_all": {
+        "name": "Stop all water"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "good": "Good",
+          "fair": "Fair",
+          "poor": "Poor"
+        }
+      },
+      "last_watering": {
+        "name": "Last watering"
+      },
+      "waterings_today": {
+        "name": "Waterings today"
+      },
+      "litres_today": {
+        "name": "Water today"
+      }
+    }
+  },
+  "services": {
+    "water": {
+      "name": "Water a zone",
+      "description": "Waters once, after all safety checks. Refused when a check says no.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Name or id of the zone."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "For zones with a valve or switch. Empty: the usual time of the zone."
+        },
+        "portions": {
+          "name": "Portions",
+          "description": "For zones with a button. Empty: one portion."
+        },
+        "use_pump": {
+          "name": "Use the pump",
+          "description": "Off: water comes from the mains."
+        }
+      }
+    },
+    "stop": {
+      "name": "Stop all water",
+      "description": "Closes all valves and pumps of all zones."
+    },
+    "ask_ai": {
+      "name": "Ask the AI",
+      "description": "Advice about one zone from the AI you set up in Home Assistant.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Name or id of the zone."
+        }
+      }
+    }
+  },
+  "system_health": {
+    "info": {
+      "version": "Version",
+      "ai_task": "AI available",
+      "zones": "Zones",
+      "zones_with_warnings": "Zones with warnings"
+    }
+  }
+}

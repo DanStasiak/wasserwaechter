@@ -1,0 +1,29 @@
+blueprint:
+  name: Wasserwächter - a zone was watered
+  description: >
+    Runs your actions after a watering has ended and its effect is known, about half an
+    hour later. In your actions you can use the variables `zone`, `amount`, `before`,
+    `after` and `worked`.
+  domain: automation
+  author: Dan Stasiak
+  source_url: https://github.com/DanStasiak/wasserwaechter/blob/main/blueprints/automation/wasserwaechter/watered.yaml
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    actions:
+      name: Actions
+      description: "What to do, for example a notification with the text: {{ zone }}: {{ amount }}, {{ before }} to {{ after }} %"
+      selector:
+        action:
+mode: queued
+triggers:
+  - trigger: event
+    event_type: wasserwaechter_watered
+variables:
+  zone: "{{ trigger.event.data.zone_name }}"
+  amount: >-
+    {{ trigger.event.data.presses ~ ' x' if trigger.event.data.presses else trigger.event.data.minutes ~ ' min' }}
+  before: "{{ trigger.event.data.before }}"
+  after: "{{ trigger.event.data.after }}"
+  worked: "{{ trigger.event.data.result == 'ok' }}"
+actions: !input actions

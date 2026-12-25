@@ -1,0 +1,109 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Wasserwächter",
+        "data": {
+          "admin_only": "Nur Administratoren dürfen es öffnen"
+        },
+        "data_description": {
+          "admin_only": "Aus: Alle im Haus können zusehen. Gießen, stoppen und Einstellungen ändern können in jedem Fall nur Administratoren."
+        },
+        "description": "Passt auf deine Töpfe und deinen Garten auf, schreibt jedes Gießen mit und warnt dich, wenn etwas nicht stimmt. Es gießt nie von selbst."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Wasserwächter",
+        "data": {
+          "admin_only": "Nur Administratoren dürfen es öffnen"
+        },
+        "data_description": {
+          "admin_only": "Aus: Alle im Haus können zusehen. Gießen, stoppen und Einstellungen ändern können in jedem Fall nur Administratoren."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "attention": {
+        "name": "Aufmerksamkeit"
+      },
+      "running": {
+        "name": "Bewässerung"
+      }
+    },
+    "button": {
+      "stop_all": {
+        "name": "Alles Wasser stoppen"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Zustand",
+        "state": {
+          "good": "Gut",
+          "fair": "Mittel",
+          "poor": "Schlecht"
+        }
+      },
+      "last_watering": {
+        "name": "Zuletzt gegossen"
+      },
+      "waterings_today": {
+        "name": "Gießvorgänge heute"
+      },
+      "litres_today": {
+        "name": "Wasser heute"
+      }
+    }
+  },
+  "services": {
+    "water": {
+      "name": "Eine Zone gießen",
+      "description": "Gießt einmal, nach allen Sicherheitsprüfungen. Wird abgelehnt, wenn eine Prüfung Nein sagt.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Name oder Kennung der Zone."
+        },
+        "minutes": {
+          "name": "Minuten",
+          "description": "Für Zonen mit Ventil oder Schalter. Leer: die übliche Dauer der Zone."
+        },
+        "portions": {
+          "name": "Portionen",
+          "description": "Für Zonen mit Taster. Leer: eine Portion."
+        },
+        "use_pump": {
+          "name": "Pumpe benutzen",
+          "description": "Aus: Das Wasser kommt aus der Leitung."
+        }
+      }
+    },
+    "stop": {
+      "name": "Alles Wasser stoppen",
+      "description": "Schließt alle Ventile und Pumpen aller Zonen."
+    },
+    "ask_ai": {
+      "name": "KI fragen",
+      "description": "Rat zu einer Zone von der KI, die du in Home Assistant eingerichtet hast.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Name oder Kennung der Zone."
+        }
+      }
+    }
+  },
+  "system_health": {
+    "info": {
+      "version": "Version",
+      "ai_task": "KI verfügbar",
+      "zones": "Zonen",
+      "zones_with_warnings": "Zonen mit Warnungen"
+    }
+  }
+}

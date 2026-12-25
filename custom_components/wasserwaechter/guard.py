@@ -1,0 +1,869 @@
+"""The guardian: follows every outlet, writes the log and warns.
+
+It never waters by itself. Watering only starts in `water.py`, when a person
+or a person's automation asks for it.
+"""
+
+from __future__ import annotations
+
+import logging
+import secrets
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any
+
+import voluptuous as vol
+from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_state_change_event,
+    async_track_time_interval,
+)
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    DOMAIN,
+    EVENT_WARNING,
+    EVENT_WATERED,
+    FAIR,
+    GOOD,
+    LOG_DAYS,
+    MAX_LOG,
+    MAX_ZONES,
+    POOR,
+    STORAGE_VERSION,
+    UNKNOWN,
+    WARNINGS,
+)
+from .zones import SETTINGS, ZONE_CHECKED, presses, slug
+
+if TYPE_CHECKING:
+    from .water import Run
+
+_LOGGER = logging.getLogger(__name__)
+TICK = timedelta(seconds=30)
+SAVE_DELAY = 5
+RAIN_HOURS = 12
+GONE = ("unknown", "unavailable", "")
+OPEN = ("on", "open", "opening")
+RAINY = ("rainy", "pouring", "lightning-rainy", "snowy-rainy")
+
+
+class WaterError(ServiceValidationError):
+    """A request that is refused. `code` goes to the page."""
+
+    def __init__(self, code: str, message: str | None = None) -> None:
+        """Keep the code next to the text."""
+        super().__init__(message or code)
+        self.code = code
+
+
+def number(state: State | None) -> float | None:
+    """Return the state as a number, or None."""
+    if state is None or state.state in GONE:
+        return None
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    return value if value == value and abs(value) != float("inf") else None
+
+
+def is_open(state: State | None) -> bool:
+    """Water can flow, or the pump runs."""
+    return state is not None and state.state in OPEN
+
+
+def when(text: str | None) -> datetime | None:
+    """Read a stored time."""
+    return dt_util.parse_datetime(text) if text else None
+
+
+class Guard:
+    """All zones, their log and their warnings."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Prepare an empty guardian."""
+        self.hass = hass
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, DOMAIN, private=True
+        )
+        self.zones: dict[str, dict[str, Any]] = {}
+        self.settings: dict[str, Any] = SETTINGS({})
+        self.log: list[dict[str, Any]] = []
+        # What Wasserwächter itself switched on and has not yet seen off again.
+        self.opened: list[str] = []
+        self._below: dict[str, str] = {}
+        self.warnings: dict[str, list[str]] = {}
+        self.runs: dict[str, Run] = {}
+        self.rain_mm: float | None = None
+        self.admin_only = False
+        self._listeners: list[Callable[[bool], None]] = []
+        self._stops: list[Callable[[], None]] = []
+        self._unfollow: Callable[[], None] | None = None
+
+    # ---- life cycle ----
+
+    async def async_load(self) -> None:
+        """Read zones and log from disk."""
+        data = await self._store.async_load() or {}
+        for key, zone in (data.get("zones") or {}).items():
+            try:
+                self.zones[key] = {
+                    **ZONE_CHECKED({k: v for k, v in zone.items() if k != "created"}),
+                    "created": zone.get("created"),
+                }
+            except vol.Invalid as err:
+                _LOGGER.error("Zone %s could not be read: %s", key, err)
+        try:
+            self.settings = SETTINGS(data.get("settings") or {})
+        except vol.Invalid as err:
+            _LOGGER.error("The settings could not be read: %s", err)
+        self.log = [r for r in data.get("log") or [] if isinstance(r, dict)]
+        self.opened = list(data.get("opened") or [])
+        self._below = dict(data.get("below") or {})
+
+    def _data(self) -> dict[str, Any]:
+        return {
+            "zones": self.zones,
+            "settings": self.settings,
+            "log": self.log,
+            "opened": self.opened,
+            "below": self._below,
+        }
+
+    @callback
+    def save(self) -> None:
+        """Write soon."""
+        self._store.async_delay_save(self._data, SAVE_DELAY)
+
+    async def async_flush(self) -> None:
+        """Write now."""
+        await self._store.async_save(self._data())
+
+    async def async_start(self) -> None:
+        """Begin to watch."""
+        for key, zone in self.zones.items():
+            self._catch_up(key, zone)
+        self._follow()
+        self._stops = [
+            async_track_time_interval(
+                self.hass, self.async_tick, TICK, cancel_on_shutdown=True
+            ),
+            async_track_time_interval(
+                self.hass,
+                self.async_forecast,
+                timedelta(hours=1),
+                cancel_on_shutdown=True,
+            ),
+            async_call_later(self.hass, 20, self.async_forecast),
+        ]
+        await self.async_tick()
+
+    @callback
+    def stop_watching(self) -> None:
+        """Let go of all listeners."""
+        for stop in self._stops:
+            stop()
+        self._stops = []
+        if self._unfollow:
+            self._unfollow()
+            self._unfollow = None
+
+    def _catch_up(self, key: str, zone: dict[str, Any]) -> None:
+        """After a restart: finish or continue rows that were still open."""
+        state = self.hass.states.get(zone["outlet"]) if zone["outlet"] else None
+        row = self.open_row(key)
+        if row and not is_open(state) and state and state.state not in GONE:
+            self._finish(key, row, state.last_changed)
+        elif not row and not presses(zone) and is_open(state):
+            self._begin(key, zone, state.last_changed, "other")
+
+    @callback
+    def listen(self, listener: Callable[[bool], None]) -> Callable[[], None]:
+        """Call `listener(log_changed)` on every change."""
+        self._listeners.append(listener)
+
+        @callback
+        def remove() -> None:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+
+        return remove
+
+    @callback
+    def tell(self, log: bool = False) -> None:
+        """Tell the page and the entities."""
+        for listener in list(self._listeners):
+            listener(log)
+
+    # ---- zones ----
+
+    @callback
+    def save_zone(self, key: str | None, data: dict[str, Any]) -> str:
+        """Add or change a zone."""
+        if key is not None and key not in self.zones:
+            raise WaterError("not_found")
+        if key is None and len(self.zones) >= MAX_ZONES:
+            raise WaterError("too_many_zones")
+        if key in self.runs:
+            raise WaterError("busy")
+        try:
+            zone = ZONE_CHECKED(data)
+        except vol.Invalid as err:
+            text = str(err)
+            code = next(
+                (
+                    c
+                    for c in ("start_stop", "minutes_longest", "outlet_pump")
+                    if c in text
+                ),
+                "invalid",
+            )
+            raise WaterError(code, text) from err
+        if zone["outlet"] and any(
+            z["outlet"] == zone["outlet"] for k, z in self.zones.items() if k != key
+        ):
+            raise WaterError("outlet_used")
+        old = self.zones.get(key) if key else None
+        key = key or slug(zone["name"], self.zones)
+        zone["created"] = (old or {}).get("created") or dt_util.utcnow().isoformat()
+        if old and old["outlet"] != zone["outlet"] and (row := self.open_row(key)):
+            self._finish(key, row, dt_util.utcnow())
+        self.zones[key] = zone
+        self._below.pop(key, None)
+        self._catch_up(key, zone)
+        self._follow()
+        self.check()
+        self.save()
+        self.tell(True)
+        return key
+
+    @callback
+    def delete_zone(self, key: str) -> None:
+        """Remove a zone and its log."""
+        if key not in self.zones:
+            raise WaterError("not_found")
+        if key in self.runs:
+            raise WaterError("busy")
+        del self.zones[key]
+        self._below.pop(key, None)
+        self.warnings.pop(key, None)
+        self.log = [r for r in self.log if r["zone"] != key]
+        self._follow()
+        self.save()
+        self.tell(True)
+
+    @callback
+    def save_settings(self, data: dict[str, Any]) -> None:
+        """Rain sensor and weather."""
+        try:
+            self.settings = SETTINGS(data)
+        except vol.Invalid as err:
+            raise WaterError("invalid", str(err)) from err
+        self.rain_mm = None
+        self._follow()
+        self.save()
+        self.tell()
+        self.hass.async_create_task(self.async_forecast())
+
+    def export(self) -> dict[str, Any]:
+        """Everything that is worth moving to another installation."""
+        return {
+            "app": DOMAIN,
+            "format": 1,
+            "zones": self.zones,
+            "settings": self.settings,
+            "log": self.log,
+        }
+
+    @callback
+    def import_(self, data: dict[str, Any]) -> dict[str, int]:
+        """Take over an export. Zones with the same id are replaced."""
+        if data.get("app") != DOMAIN or data.get("format") != 1:
+            raise WaterError("wrong_file")
+        if self.runs:
+            raise WaterError("busy")
+        zones: dict[str, dict[str, Any]] = {}
+        try:
+            for key, zone in data["zones"].items():
+                created = when(zone.get("created"))
+                zones[slug(key, zones)] = {
+                    **ZONE_CHECKED({k: v for k, v in zone.items() if k != "created"}),
+                    "created": (created or dt_util.utcnow()).isoformat(),
+                }
+            settings = SETTINGS(data.get("settings") or {})
+            rows = [self._clean_row(r) for r in data.get("log") or []]
+        except (vol.Invalid, KeyError, TypeError, ValueError, AttributeError) as err:
+            raise WaterError("wrong_file", str(err)) from err
+        together = {**self.zones, **zones}
+        outlets = [z["outlet"] for z in together.values() if z["outlet"]]
+        if len(together) > MAX_ZONES:
+            raise WaterError("too_many_zones")
+        if len(outlets) != len(set(outlets)):
+            raise WaterError("outlet_used")
+        self.zones, self.settings = together, settings
+        known = {r["id"] for r in self.log}
+        new = [r for r in rows if r["zone"] in together and r["id"] not in known]
+        self.log = sorted(self.log + new, key=lambda r: r["start"])
+        self._trim()
+        for key in zones:
+            self._below.pop(key, None)
+            self._catch_up(key, self.zones[key])
+        self._follow()
+        self.check()
+        self.save()
+        self.tell(True)
+        return {"zones": len(zones), "log": len(new)}
+
+    @staticmethod
+    def _clean_row(row: dict[str, Any]) -> dict[str, Any]:
+        start, end = when(str(row["start"])), when(str(row.get("end") or row["start"]))
+        if start is None or end is None:
+            raise ValueError("A row without a time")
+
+        def num(name: str) -> float | None:
+            return None if row.get(name) is None else float(row[name])
+
+        return {
+            "id": str(row["id"])[:32],
+            "zone": str(row["zone"])[:40],
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "by": "manual" if row.get("by") == "manual" else "other",
+            "presses": None if row.get("presses") is None else int(row["presses"]),
+            "minutes": num("minutes"),
+            "litres": num("litres"),
+            "before": num("before"),
+            "after": num("after"),
+            "result": "no_effect" if row.get("result") == "no_effect" else "ok",
+            "note": str(row.get("note") or "")[:40],
+        }
+
+    # ---- following the house ----
+
+    def _follow(self) -> None:
+        if self._unfollow:
+            self._unfollow()
+            self._unfollow = None
+        watched = {self.settings["rain"], self.settings["weather"]}
+        for zone in self.zones.values():
+            watched.update(
+                zone[k]
+                for k in (
+                    "outlet",
+                    "pump",
+                    "pump_power",
+                    "moisture",
+                    "moisture2",
+                    "tank",
+                    "light",
+                )
+            )
+            watched.update(zone["faults"])
+        watched.discard("")
+        if watched:
+            self._unfollow = async_track_state_change_event(
+                self.hass, sorted(watched), self._changed
+            )
+
+    @callback
+    def _changed(self, event: Event) -> None:
+        entity_id, old, new = (
+            event.data["entity_id"],
+            event.data["old_state"],
+            event.data["new_state"],
+        )
+        log = False
+        for key, zone in self.zones.items():
+            if entity_id == zone["outlet"] and new is not None:
+                by = "manual" if key in self.runs else "other"
+                if presses(zone):
+                    log |= self._maybe_press(key, zone, old, new, by)
+                elif is_open(new) and not self.open_row(key):
+                    self._begin(key, zone, new.last_changed, by)
+                    log = True
+                elif (
+                    new.state not in GONE
+                    and not is_open(new)
+                    and (row := self.open_row(key))
+                ):
+                    self._finish(key, row, new.last_changed)
+                    log = True
+            if entity_id == zone["moisture"]:
+                self._peak(key, self.moisture(zone))
+        self.check()
+        if log:
+            self.save()
+        self.tell(log)
+
+    def _maybe_press(
+        self, key: str, zone: dict[str, Any], old: State | None, new: State, by: str
+    ) -> bool:
+        """A button's state is the time of its last press."""
+        at = dt_util.parse_datetime(new.state) if new.state not in GONE else None
+        if at is None or (old is not None and old.state == new.state):
+            return False
+        now = dt_util.utcnow()
+        # Coming back from "unavailable" shows an old press again.
+        if abs((now - at).total_seconds()) > 120:
+            return False
+        last = self.last_row(key)
+        end = when(last["end"]) if last else None
+        if (
+            last
+            and end
+            and last["presses"]
+            and last["by"] == by
+            and at - end < timedelta(minutes=self.settle(zone))
+        ):
+            last["presses"] += 1
+            last.update(end=at.isoformat(), after=None, result=None)
+            last["minutes"] = round((at - when(last["start"])).total_seconds() / 60, 1)
+        else:
+            last = self._row(key, zone, at, by)
+            last.update(presses=1, end=at.isoformat(), minutes=0.0)
+        if zone["flow"]:
+            last["litres"] = round(last["presses"] * zone["flow"], 3)
+        return True
+
+    def _row(
+        self, key: str, zone: dict[str, Any], at: datetime, by: str
+    ) -> dict[str, Any]:
+        row = {
+            "id": secrets.token_hex(6),
+            "zone": key,
+            "start": at.isoformat(),
+            "end": None,
+            "by": by,
+            "presses": None,
+            "minutes": None,
+            "litres": None,
+            "before": self.moisture(zone),
+            "after": None,
+            "result": None,
+            "note": "",
+        }
+        self.log.append(row)
+        self._trim()
+        return row
+
+    def _begin(self, key: str, zone: dict[str, Any], at: datetime, by: str) -> None:
+        self._row(key, zone, at, by)
+
+    def _finish(self, key: str, row: dict[str, Any], at: datetime) -> None:
+        zone, start = self.zones[key], when(row["start"])
+        at = max(at, start)
+        minutes = (at - start).total_seconds() / 60
+        row.update(end=at.isoformat(), minutes=round(minutes, 1))
+        if zone["flow"]:
+            row["litres"] = round(minutes * zone["flow"], 2)
+
+    def _peak(self, key: str, value: float | None) -> None:
+        """Remember the highest reading until the row is judged."""
+        row = self.last_row(key)
+        if row and value is not None and row["result"] is None:
+            row["after"] = max(value, row["after"] or 0)
+
+    def _trim(self) -> None:
+        limit = (dt_util.utcnow() - timedelta(days=LOG_DAYS)).isoformat()
+        self.log = [r for r in self.log if r["start"] >= limit][-MAX_LOG:]
+
+    def last_row(self, key: str) -> dict[str, Any] | None:
+        """The newest watering of a zone."""
+        return next((r for r in reversed(self.log) if r["zone"] == key), None)
+
+    def open_row(self, key: str) -> dict[str, Any] | None:
+        """The watering that is still running."""
+        row = self.last_row(key)
+        return row if row and row["end"] is None else None
+
+    # ---- reading ----
+
+    def moisture(self, zone: dict[str, Any], which: str = "moisture") -> float | None:
+        """A plausible reading. 0 and 100 mean: the probe is not in the soil."""
+        value = number(self.hass.states.get(zone[which])) if zone[which] else None
+        return value if value is not None and 0 < value < 100 else None
+
+    def settle(self, zone: dict[str, Any]) -> float:
+        """Minutes until water shows at the probe."""
+        return max(zone["pause"], 30)
+
+    def tank_empty(self, zone: dict[str, Any]) -> bool:
+        """The tank sensor asks for water. Unknown counts as not empty."""
+        state = self.hass.states.get(zone["tank"]) if zone["tank"] else None
+        if state is None:
+            return False
+        if zone["tank"].startswith("binary_sensor."):
+            return state.state == "on"
+        value = number(state)
+        return value is not None and value < zone["tank_min"]
+
+    def faulty(self, zone: dict[str, Any], minutes: float = 0) -> list[str]:
+        """Fault sensors that have been on for this long."""
+        return [
+            e
+            for e in zone["faults"]
+            if (s := self.hass.states.get(e))
+            and s.state == "on"
+            and self.age(s) >= minutes
+        ]
+
+    @staticmethod
+    def age(state: State) -> float:
+        """Minutes in this state."""
+        return (dt_util.utcnow() - state.last_changed).total_seconds() / 60
+
+    def raining(self) -> bool:
+        """It rains now."""
+        if rain := self.settings["rain"]:
+            state = self.hass.states.get(rain)
+            if state and state.state not in GONE:
+                value = number(state)
+                return value > 0 if value is not None else state.state == "on"
+        weather = self.settings["weather"]
+        state = self.hass.states.get(weather) if weather else None
+        return state is not None and state.state in RAINY
+
+    def rain_soon(self) -> bool:
+        """Enough rain is expected."""
+        return self.rain_mm is not None and self.rain_mm >= self.settings["rain_mm"]
+
+    def light_off(self, zone: dict[str, Any]) -> bool:
+        """The plants sleep."""
+        state = self.hass.states.get(zone["light"]) if zone["light"] else None
+        return state is not None and state.state == "off"
+
+    def today(self, key: str) -> list[dict[str, Any]]:
+        """Waterings since midnight."""
+        start = dt_util.start_of_local_day()
+        rows = []
+        for row in reversed(self.log):
+            if when(row["end"] or row["start"]) < start - timedelta(days=2):
+                break
+            if row["zone"] == key and when(row["start"]) >= start:
+                rows.append(row)
+        return rows
+
+    def count_today(self, key: str) -> int:
+        """Presses, or waterings of a valve."""
+        return sum(row["presses"] or 1 for row in self.today(key))
+
+    # ---- judging ----
+
+    async def async_tick(self, *_: Any) -> None:
+        """Things that change with time alone."""
+        changed = self._judge_rows()
+        self.check()
+        if changed:
+            self.save()
+        self.tell(changed)
+        for entity_id in list(self.opened):
+            if any(entity_id in run.holds for run in self.runs.values()):
+                continue
+            state = self.hass.states.get(entity_id)
+            if state is None or state.state in GONE:
+                continue
+            if is_open(state):
+                _LOGGER.warning("%s was left on, closing it", entity_id)
+                await self.async_switch(entity_id, False)
+            else:
+                self.opened.remove(entity_id)
+                self.save()
+
+    def _judge_rows(self) -> bool:
+        """Did the soil get wetter?"""
+        changed, now = False, dt_util.utcnow()
+        for row in self.log[-200:]:
+            zone = self.zones.get(row["zone"])
+            if row["result"] or row["end"] is None or zone is None:
+                continue
+            if row["zone"] in self.runs:
+                continue
+            waited = now - when(row["end"]) >= timedelta(minutes=self.settle(zone))
+            if (zone["moisture"] or row["presses"]) and not waited:
+                continue
+            real = (row["presses"] or 0) >= 2 or (
+                not row["presses"] and (row["minutes"] or 0) >= 3
+            )
+            before, after = row["before"], row["after"]
+            useless = (
+                bool(zone["moisture"] and zone["min_rise"] and real)
+                and before is not None
+                and after is not None
+                and before < (zone["stop"] or 80)
+                and after - before < zone["min_rise"]
+            )
+            row["result"] = "no_effect" if useless else "ok"
+            changed = True
+            self.hass.bus.async_fire(
+                EVENT_WATERED, {**row, "zone_name": zone["name"], "zone": row["zone"]}
+            )
+            self._tell_blattwaechter(zone, row)
+        return changed
+
+    def _tell_blattwaechter(self, zone: dict[str, Any], row: dict[str, Any]) -> None:
+        """Write the watering into the plant journal, if the owner linked one."""
+        if not (
+            zone["planting"]
+            and row["litres"]
+            and self.hass.services.has_service("blattwaechter", "add_care")
+        ):
+            return
+
+        async def write() -> None:
+            try:
+                await self.hass.services.async_call(
+                    "blattwaechter",
+                    "add_care",
+                    {
+                        "planting": zone["planting"],
+                        "kind": "water",
+                        "litres": row["litres"],
+                        "date": dt_util.as_local(when(row["start"])).date().isoformat(),
+                        "note": "Wasserwächter",
+                    },
+                    blocking=True,
+                )
+            except (HomeAssistantError, vol.Invalid) as err:
+                _LOGGER.warning("Blattwächter did not take the watering: %s", err)
+
+        self.hass.async_create_task(write())
+
+    def _check_zone(self, key: str, zone: dict[str, Any]) -> list[str]:
+        found, now, get = [], dt_util.utcnow(), self.hass.states.get
+        outlet = get(zone["outlet"]) if zone["outlet"] else None
+        pump = get(zone["pump"]) if zone["pump"] else None
+        flows = not presses(zone) and is_open(outlet)
+
+        if key not in self.runs:
+            if any(
+                e in self.opened and is_open(get(e))
+                for e in (zone["outlet"], zone["pump"])
+            ):
+                found.append("stuck_open")
+        if flows and self.age(outlet) > zone["longest"]:
+            found.append("open_long")
+        if zone["pump_power"] and is_open(pump) and self.age(pump) >= 2:
+            power = number(get(zone["pump_power"]))
+            if power is not None and power < zone["pump_min_w"]:
+                found.append("pump_idle")
+        if is_open(pump) and self.age(pump) >= 2:
+            sharing = [k for k, z in self.zones.items() if z["pump"] == zone["pump"]]
+            # Only the first zone of a shared pump speaks up.
+            if sharing[0] == key and not any(
+                is_open(get(self.zones[k]["outlet"]))
+                for k in sharing
+                if self.zones[k]["outlet"]
+            ):
+                found.append("pump_alone")
+        if self.tank_empty(zone):
+            found.append("tank_empty")
+        if self.faulty(zone, 2):
+            found.append("fault")
+
+        row = self.last_row(key)
+        if (
+            row
+            and row["result"] == "no_effect"
+            and now - when(row["end"]) < timedelta(days=2)
+        ):
+            found.append("no_effect")
+
+        value = self.moisture(zone)
+        if zone["moisture"] and value is None:
+            state = get(zone["moisture"])
+            if state is None or self.age(state) >= 30:
+                found.append("probe_gone")
+        if value is not None and zone["start"] and value < zone["start"]:
+            since = when(self._below.setdefault(key, now.isoformat()))
+            hours = (now - since).total_seconds() / 3600
+            fresh = row and (
+                row["end"] is None
+                or now - when(row["end"]) < timedelta(minutes=self.settle(zone))
+            )
+            asleep = self.light_off(zone) and hours < 24
+            if hours >= zone["dry_hours"] and not fresh and not asleep:
+                found.append("dry")
+        elif value is not None:
+            self._below.pop(key, None)
+
+        if self.count_today(key) > zone["max_day"]:
+            found.append("too_many")
+        if zone["outlet"] and (
+            outlet is None or (outlet.state == "unavailable" and self.age(outlet) >= 10)
+        ):
+            found.append("outlet_gone")
+        if zone["max_days"]:
+            last = when((row or {}).get("start") or zone["created"])
+            if last and now - last > timedelta(days=zone["max_days"]):
+                found.append("not_watered")
+        return found
+
+    @callback
+    def check(self) -> None:
+        """Work out all warnings and announce new ones."""
+        for key, zone in self.zones.items():
+            old, new = self.warnings.get(key, []), self._check_zone(key, zone)
+            self.warnings[key] = new
+            for kind in new:
+                if kind not in old:
+                    self.hass.bus.async_fire(
+                        EVENT_WARNING,
+                        {
+                            "zone": key,
+                            "zone_name": zone["name"],
+                            "warning": kind,
+                            "level": WARNINGS[kind],
+                        },
+                    )
+
+    def level(self, key: str) -> str:
+        """The face of the guardian for one zone."""
+        levels = {WARNINGS[w] for w in self.warnings.get(key, [])}
+        if POOR in levels:
+            return POOR
+        if FAIR in levels:
+            return FAIR
+        zone = self.zones[key]
+        if self.moisture(zone) is None and not zone["outlet"]:
+            return UNKNOWN
+        return GOOD
+
+    # ---- weather ----
+
+    async def async_forecast(self, *_: Any) -> None:
+        """Add up the rain of the next hours."""
+        weather = self.settings["weather"]
+        if not weather or self.hass.states.get(weather) is None:
+            self.rain_mm = None
+            return
+        now, total = dt_util.utcnow(), None
+        for kind in ("hourly", "daily"):
+            try:
+                answer = await self.hass.services.async_call(
+                    "weather",
+                    "get_forecasts",
+                    {"entity_id": weather, "type": kind},
+                    blocking=True,
+                    return_response=True,
+                )
+            except (HomeAssistantError, vol.Invalid):
+                continue
+            rows = ((answer or {}).get(weather) or {}).get("forecast") or []
+            hours = RAIN_HOURS if kind == "hourly" else 0
+            amounts = [
+                float(r.get("precipitation") or 0)
+                for r in rows
+                if (at := when(r.get("datetime")))
+                and (
+                    now - timedelta(hours=1) <= at <= now + timedelta(hours=hours)
+                    if hours
+                    else dt_util.as_local(at).date() == dt_util.now().date()
+                )
+            ]
+            if amounts:
+                total = round(sum(amounts), 1)
+                break
+        self.rain_mm = total
+        self.tell()
+
+    # ---- switching ----
+
+    async def async_switch(self, entity_id: str, on: bool) -> None:
+        """Open or close, whatever the outlet is."""
+        domain = entity_id.partition(".")[0]
+        if domain == "valve":
+            service = "open_valve" if on else "close_valve"
+        else:
+            service = "turn_on" if on else "turn_off"
+        await self.hass.services.async_call(
+            domain, service, {"entity_id": entity_id}, blocking=True
+        )
+
+    # ---- for the page ----
+
+    def snapshot(self) -> dict[str, Any]:
+        """Everything the page shows, except the log."""
+        zones = []
+        for key, zone in self.zones.items():
+            run, rows = self.runs.get(key), self.today(key)
+            get = self.hass.states.get
+            tank, power = get(zone["tank"] or "x.x"), get(zone["pump_power"] or "x.x")
+            hard, soft = self.blockers(key)
+            zones.append(
+                {
+                    "id": key,
+                    "cfg": zone,
+                    "level": self.level(key),
+                    "warnings": self.warnings.get(key, []),
+                    "press": presses(zone),
+                    "moisture": self.moisture(zone),
+                    "moisture2": self.moisture(zone, "moisture2"),
+                    "tank": None if number(tank) is None else number(tank),
+                    "tank_empty": self.tank_empty(zone) if zone["tank"] else None,
+                    "faulty": self.faulty(zone),
+                    "power": number(power),
+                    "open": bool(self.open_row(key)),
+                    "pump_on": is_open(get(zone["pump"] or "x.x")),
+                    "light_off": self.light_off(zone),
+                    "run": run.as_dict() if run else None,
+                    "today": self.count_today(key),
+                    "litres_today": round(sum(r["litres"] or 0 for r in rows), 2),
+                    "hard": hard,
+                    "soft": soft,
+                }
+            )
+        return {
+            "zones": zones,
+            "settings": self.settings,
+            "raining": self.raining(),
+            "rain_mm": self.rain_mm,
+        }
+
+    def blockers(self, key: str, running: bool = False) -> tuple[list[str], list[str]]:
+        """Why watering is refused, and what a person may overrule."""
+        zone, get = self.zones[key], self.hass.states.get
+        hard, soft = [], []
+        outlet = get(zone["outlet"]) if zone["outlet"] else None
+        press = presses(zone)
+        if not zone["outlet"]:
+            hard.append("no_outlet")
+        elif outlet is None or outlet.state == "unavailable":
+            hard.append("outlet_gone")
+        if self.faulty(zone):
+            hard.append("fault")
+        if self.tank_empty(zone):
+            hard.append("tank_empty")
+        if zone["moisture"] and self.moisture(zone) is None:
+            (hard if press else soft).append("probe_gone")
+        if self.count_today(key) >= zone["max_day"] and (press or not running):
+            hard.append("day_max")
+        if not running:
+            if key in self.runs or (not press and is_open(outlet)):
+                hard.append("busy")
+            elif zone["pump"] and any(
+                self.zones[k]["pump"] == zone["pump"] for k in self.runs
+            ):
+                hard.append("pump_busy")
+            row = self.last_row(key)
+            end = when(row["end"]) if row and row["end"] else None
+            if end and dt_util.utcnow() - end < timedelta(minutes=zone["pause"]):
+                hard.append("too_soon")
+            value, second = self.moisture(zone), self.moisture(zone, "moisture2")
+            if (value and zone["stop"] and value >= zone["stop"]) or (
+                second and zone["wet2"] and second >= zone["wet2"]
+            ):
+                soft.append("wet")
+            if zone["kind"] == "garden":
+                if self.raining():
+                    soft.append("raining")
+                elif self.rain_soon():
+                    soft.append("rain_soon")
+            if self.light_off(zone):
+                soft.append("light_off")
+            if zone["latest"] and dt_util.now().strftime("%H:%M") >= zone["latest"]:
+                soft.append("late")
+        return hard, soft

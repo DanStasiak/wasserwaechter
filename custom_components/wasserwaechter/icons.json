@@ -1,0 +1,43 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "running": {
+        "default": "mdi:water-off",
+        "state": {
+          "on": "mdi:water"
+        }
+      }
+    },
+    "button": {
+      "stop_all": {
+        "default": "mdi:water-off"
+      }
+    },
+    "sensor": {
+      "last_watering": {
+        "default": "mdi:watering-can"
+      },
+      "status": {
+        "default": "mdi:shield-check",
+        "state": {
+          "fair": "mdi:shield-half-full",
+          "poor": "mdi:shield-alert"
+        }
+      },
+      "waterings_today": {
+        "default": "mdi:counter"
+      }
+    }
+  },
+  "services": {
+    "ask_ai": {
+      "service": "mdi:robot-happy"
+    },
+    "stop": {
+      "service": "mdi:water-off"
+    },
+    "water": {
+      "service": "mdi:watering-can"
+    }
+  }
+}

@@ -1,0 +1,51 @@
+blueprint:
+  name: Wasserwächter - a zone needs attention
+  description: >
+    Runs your actions when a zone has a warning for a while: soil too dry, tank empty,
+    valve open too long, water that does not arrive and more. In your actions you can
+    use the variables `zone` and `why`.
+  domain: automation
+  author: Dan Stasiak
+  source_url: https://github.com/DanStasiak/wasserwaechter/blob/main/blueprints/automation/wasserwaechter/attention.yaml
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    attention:
+      name: Attention entities
+      description: One or more attention entities of Wasserwächter.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: wasserwaechter
+              domain: binary_sensor
+              device_class: problem
+    wait:
+      name: Wait
+      description: Only when it lasts at least this long.
+      default:
+        minutes: 2
+      selector:
+        duration:
+    actions:
+      name: Actions
+      description: "What to do, for example a notification with the text: {{ zone }}: {{ why }}"
+      selector:
+        action:
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: !input attention
+    to: "on"
+    for: !input wait
+variables:
+  zone: "{{ device_name(trigger.entity_id) }}"
+  why: >-
+    {% set words = {'stuck_open': 'does not close, please close the water by hand', 'open_long': 'water runs too long',
+    'pump_idle': 'the pump is on but draws no power', 'pump_alone': 'the pump runs while all valves are closed',
+    'tank_empty': 'the tank is empty', 'fault': 'the watering device reports a fault',
+    'no_effect': 'the soil did not get wetter', 'dry': 'the soil is too dry', 'too_many': 'watered too often today',
+    'probe_gone': 'the moisture probe gives no reading', 'outlet_gone': 'the valve does not answer',
+    'not_watered': 'not watered for days'} %}
+    {{ state_attr(trigger.entity_id, 'reasons') | default([], true) | map('extract', words) | join(', ') }}
+actions: !input actions

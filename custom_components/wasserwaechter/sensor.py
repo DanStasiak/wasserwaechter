@@ -1,0 +1,95 @@
+"""State, last watering and today's amount of each zone."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfVolume
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .const import FAIR, GOOD, POOR, UNKNOWN
+from .entity import ZoneEntity, follow
+from .guard import when
+
+PARALLEL_UPDATES = 0
+
+
+class StatusSensor(ZoneEntity, SensorEntity):
+    """The face of the guardian."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = [GOOD, FAIR, POOR]
+
+    def read(self, zone: dict[str, Any]) -> None:
+        """Unknown when there is nothing to judge."""
+        level = self.guard.level(self.key)
+        self._attr_native_value = None if level == UNKNOWN else level
+        self._attr_extra_state_attributes = {
+            "warnings": self.guard.warnings.get(self.key, []),
+            "zone": self.key,
+        }
+
+
+class LastSensor(ZoneEntity, SensorEntity):
+    """When water last ran."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def read(self, zone: dict[str, Any]) -> None:
+        """Take the newest row of the log."""
+        row = self.guard.last_row(self.key)
+        self._attr_native_value = when(row["end"] or row["start"]) if row else None
+        self._attr_extra_state_attributes = {
+            k: row[k] if row else None
+            for k in ("by", "minutes", "presses", "litres", "before", "after", "result")
+        }
+
+
+class TodaySensor(ZoneEntity, SensorEntity):
+    """How often water ran today."""
+
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+
+    def read(self, zone: dict[str, Any]) -> None:
+        """Count since midnight."""
+        self._attr_native_value = self.guard.count_today(self.key)
+
+
+class LitresSensor(ZoneEntity, SensorEntity):
+    """How much water today. Only known when the flow is set."""
+
+    _attr_device_class = SensorDeviceClass.WATER
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfVolume.LITERS
+    _attr_suggested_display_precision = 1
+
+    def read(self, zone: dict[str, Any]) -> None:
+        """Add up since midnight."""
+        total = sum(r["litres"] or 0 for r in self.guard.today(self.key))
+        self._attr_native_value = round(total, 2) if zone["flow"] else None
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Four per zone."""
+    follow(
+        hass,
+        entry,
+        async_add_entities,
+        lambda guard, key: [
+            StatusSensor(guard, key, "status"),
+            LastSensor(guard, key, "last_watering"),
+            TodaySensor(guard, key, "waterings_today"),
+            LitresSensor(guard, key, "litres_today"),
+        ],
+    )

@@ -1,0 +1,94 @@
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/custom_components/wasserwaechter/brand/icon@2x.png" width="130" alt="Wasserwächter"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/mascot-faces.png" width="360" alt="The guardian in five moods"></p>
+
+# Wasserwächter for Home Assistant
+
+[![Validate](https://github.com/DanStasiak/wasserwaechter/actions/workflows/validate.yml/badge.svg)](https://github.com/DanStasiak/wasserwaechter/actions/workflows/validate.yml)
+[![Release](https://img.shields.io/github/v/release/DanStasiak/wasserwaechter)](https://github.com/DanStasiak/wasserwaechter/releases)
+![Home Assistant 2026.10+](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-41BDF5.svg)
+[![License: MIT](https://img.shields.io/github/license/DanStasiak/wasserwaechter)](LICENSE)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dstasiak)
+
+🇩🇪 [Deutsche Version](README.de.md)
+
+**The watering guardian for Home Assistant.** He watches your pots and your garden, writes down every watering, and tells you when something is wrong: soil too dry, tank empty, a valve left open, or water that never reached the plant.
+
+Your own automations keep watering as before. **Wasserwächter never waters on its own.**
+
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/overview.webp" width="720" alt="Overview with four zones"></p>
+
+[![Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DanStasiak&repository=wasserwaechter&category=integration)
+
+## Install
+1. In Home Assistant open the Marketplace, add `https://github.com/DanStasiak/wasserwaechter` from its link (type: integration) and install **Wasserwächter**.
+2. Restart Home Assistant.
+3. Settings → Devices & services → Add integration → **Wasserwächter**.
+4. Open Wasserwächter in the sidebar and tap **Add a zone**.
+
+Without the Marketplace: copy `custom_components/wasserwaechter` into your `config/custom_components` folder and restart.
+
+## What you need
+Any valve, switch or button in Home Assistant that waters something. A moisture probe makes it much better, but is not required. It works with any brand.
+
+| Kind of outlet | How it is counted |
+|---|---|
+| Valve or switch | minutes it is open |
+| Button (drip device with fixed portions) | portions; presses close together count as one watering |
+
+## What it does
+- **Log:** every watering with amount and moisture before and after, no matter if an automation, a wall switch or a person started it.
+- **Do now:** plain words about what is wrong and what helps.
+- **Charts:** soil moisture over 48 hours or 14 days, with every watering marked.
+- **Rain:** a rain sensor or your weather integration. Garden zones then advise against watering.
+- **Water by hand:** minutes, portions, or until the soil is wet enough, with a cistern pump if you have one.
+- **Stop all water:** one button closes every valve and pump.
+- **AI advice:** if you have set up an AI in Home Assistant, it reads the log and names one next step.
+- **Family:** can write each watering into the care log of [Blattwächter](https://github.com/DanStasiak/blattwaechter). For the air there is [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha).
+- English and German, light and dark, phone and desktop, its own window.
+
+| A zone | Phone, dark, German |
+|---|---|
+| <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/zone.webp" width="520" alt="One zone with chart, readings and limits"> | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/phone-dark-de.webp" width="190" alt="Phone"> |
+
+## Warnings
+| Warning | When |
+|---|---|
+| `dry` | below your start value for hours, and nobody watered |
+| `no_effect` | watered, but the probe did not rise |
+| `open_long` | a valve is open longer than your limit |
+| `stuck_open` | something Wasserwächter opened does not close |
+| `pump_idle` | the pump is on but draws no power |
+| `pump_alone` | the pump runs while all its valves are closed |
+| `tank_empty` | the tank is empty |
+| `fault` | a fault sensor of your device is on |
+| `too_many` | watered more often today than you allow |
+| `probe_gone` | the probe gives no real reading (0 and 100 count as none) |
+| `outlet_gone` | the valve or button does not answer |
+| `not_watered` | no water for more days than you set |
+
+## Safety
+- Watering starts only when you tap, or when an automation you built calls `wasserwaechter.water`.
+- Fault, empty tank, lost probe on a drip device, pause and daily limit cannot be overruled. Rain, wet soil, dark and late hours can, after a clear yes.
+- A valve closes by time, never later than your hard limit. The closing is checked and repeated.
+- What Wasserwächter opened is written down first. After a crash or restart it is closed again.
+- If Home Assistant itself is off, no software can close a valve. Set an automatic off time in the device too, if it has one.
+
+Use it at your own risk, and stay near when you try new hardware.
+
+## For automations
+Each zone is a device with: **status** (good, fair, poor), **attention** (attribute `reasons`), **watering**, **last watering**, **waterings today** and **water today**. There is also one button **Stop all water**.
+
+Actions: `wasserwaechter.water`, `wasserwaechter.stop`, `wasserwaechter.ask_ai`. Events: `wasserwaechter_warning`, `wasserwaechter_watered`.
+
+Blueprints: [a zone needs attention](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fattention.yaml) · [a zone was watered](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanStasiak%2Fwasserwaechter%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwasserwaechter%2Fwatered.yaml)
+
+## Privacy
+Everything stays in your Home Assistant. Nothing is loaded from outside. Only when you tap **Ask the AI** do the readings and the last waterings of that zone go to the AI you chose. The diagnostics file holds limits and states, no names.
+
+## Move to another Home Assistant
+Settings → **Save as file**, then **Load a file** on the other one. Zones, limits and the log come along.
+
+## Next
+Automatic watering by Wasserwächter itself is planned, once watching has proven itself.
+
+[Changelog](CHANGELOG.md) · [Help](SUPPORT.md) · [MIT license](LICENSE) · [Buy me a coffee](https://buymeacoffee.com/dstasiak)
