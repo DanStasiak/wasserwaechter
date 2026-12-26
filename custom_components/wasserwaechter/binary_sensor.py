@@ -28,7 +28,16 @@ class AttentionSensor(ZoneEntity, BinarySensorEntity):
         """List the reasons."""
         reasons = self.guard.warnings.get(self.key, [])
         self._attr_is_on = bool(reasons)
-        self._attr_extra_state_attributes = {"reasons": reasons, "zone": self.key}
+        self._attr_extra_state_attributes = {
+            "reasons": reasons,
+            "zone": self.key,
+            "zone_name": zone["name"],
+            "guardian": DOMAIN,
+            "level": self.guard.level(self.key),
+            "planting": zone["planting"] or None,
+            "dry_probe": self.guard.dry_probe(self.key),
+            "harvested": self.key in self.guard.rest,
+        }
 
 
 class RunningSensor(ZoneEntity, BinarySensorEntity):

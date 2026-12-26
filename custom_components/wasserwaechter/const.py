@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "wasserwaechter"
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 STORAGE_VERSION = 1
 CONF_ADMIN_ONLY = "admin_only"
 URL_STATIC = "/wasserwaechter_static"
@@ -30,6 +30,16 @@ WARNINGS = {
     "probe_gone": FAIR,
     "outlet_gone": FAIR,
     "not_watered": FAIR,
+}
+
+# What a harvested plant no longer needs. Running water, pumps and faults still count.
+AFTER_HARVEST = {
+    "dry",
+    "not_watered",
+    "no_effect",
+    "probe_gone",
+    "outlet_gone",
+    "tank_empty",
 }
 
 # For the whole house

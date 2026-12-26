@@ -24,6 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    AFTER_HARVEST,
     DOMAIN,
     EVENT_WARNING,
     EVENT_WATERED,
@@ -50,6 +51,7 @@ _LOGGER = logging.getLogger(__name__)
 TICK = timedelta(seconds=30)
 SAVE_DELAY = 5
 RAIN_HOURS = 12
+PLANTINGS = "blattwaechter"
 GONE = ("unknown", "unavailable", "")
 OPEN = ("on", "open", "opening")
 RAINY = ("rainy", "pouring", "lightning-rainy", "snowy-rainy")
@@ -101,6 +103,8 @@ class Guard:
         self.opened: list[str] = []
         self._below: dict[str, str] = {}
         self.warnings: dict[str, list[str]] = {}
+        # Zones whose planting is harvested, with its phase. A new planting ends it.
+        self.rest: dict[str, str] = {}
         self.runs: dict[str, Run] = {}
         # A pump that runs alone, for watering with a hose, by entity
         self.hoses: dict[str, Run] = {}
@@ -138,6 +142,7 @@ class Guard:
         self.log = [r for r in data.get("log") or [] if isinstance(r, dict)]
         self.opened = list(data.get("opened") or [])
         self._below = dict(data.get("below") or {})
+        self.rest = dict(data.get("rest") or {})
         self.last_rain = data.get("last_rain")
         self.winter_since = data.get("winter_since")
 
@@ -148,6 +153,7 @@ class Guard:
             "log": self.log,
             "opened": self.opened,
             "below": self._below,
+            "rest": self.rest,
             "last_rain": self.last_rain,
             "winter_since": self.winter_since,
         }
@@ -180,6 +186,7 @@ class Guard:
                 cancel_on_shutdown=True,
             ),
             async_call_later(self.hass, 20, self.async_forecast),
+            self.hass.bus.async_listen(f"{PLANTINGS}_phase_changed", self._phase),
         ]
         await self.async_tick()
         self.tell(True)
@@ -262,9 +269,12 @@ class Guard:
         zone["created"] = (old or {}).get("created") or dt_util.utcnow().isoformat()
         if old and old["outlet"] != zone["outlet"] and (row := self.open_row(key)):
             self._finish(key, row, dt_util.utcnow())
+        if old and old["planting"] != zone["planting"]:
+            self.rest.pop(key, None)
         self.zones[key] = zone
         self._below.pop(key, None)
         self._catch_up(key, zone)
+        self._read_phases()
         self._follow()
         self.check()
         self.save()
@@ -281,6 +291,7 @@ class Guard:
         del self.zones[key]
         self._below.pop(key, None)
         self.warnings.pop(key, None)
+        self.rest.pop(key, None)
         self.log = [r for r in self.log if r["zone"] != key]
         self._follow()
         self.save()
@@ -356,6 +367,7 @@ class Guard:
         self._trim()
         for key in zones:
             self._below.pop(key, None)
+            self.rest.pop(key, None)
             self._catch_up(key, self.zones[key])
         self._follow()
         self.check()
@@ -682,8 +694,9 @@ class Guard:
     async def async_tick(self, *_: Any) -> None:
         """Things that change with time alone."""
         changed = self._judge_rows()
+        rest = self._read_phases()
         self.check()
-        if changed:
+        if changed or rest:
             self.save()
         self.tell(changed)
         for entity_id in list(self.opened):
@@ -758,6 +771,52 @@ class Guard:
 
         self.hass.async_create_task(write())
 
+    # ---- harvest ----
+
+    @callback
+    def _phase(self, event: Event) -> None:
+        """Blattwächter says that a planting was harvested, or grows again."""
+        if self._note_phase(event.data.get("planting"), event.data.get("to")):
+            self.check()
+            self.save()
+            self.tell()
+
+    def _note_phase(self, planting: Any, phase: Any) -> bool:
+        """Let the zones of a harvested planting rest."""
+        changed = False
+        for key, zone in self.zones.items():
+            if not planting or zone["planting"] != planting or not phase:
+                continue
+            new = None if phase == "growing" else str(phase)
+            if self.rest.get(key) == new:
+                continue
+            changed = True
+            if new:
+                self.rest[key] = new
+            else:
+                self.rest.pop(key, None)
+        return changed
+
+    def _read_phases(self) -> bool:
+        """The same from its entities: for the start, and for a new link."""
+        if not any(zone["planting"] for zone in self.zones.values()):
+            return False
+        changed = False
+        for state in self.hass.states.async_all("binary_sensor"):
+            if state.attributes.get("guardian") == PLANTINGS:
+                changed |= self._note_phase(
+                    state.attributes.get("planting"), state.attributes.get("phase")
+                )
+        return changed
+
+    def dry_probe(self, key: str) -> str | None:
+        """The probe this zone warns about when it is dry, for Blattwächter."""
+        zone = self.zones[key]
+        asleep = zone["kind"] == "garden" and self.settings["winter"]
+        if key in self.rest or asleep or not zone["start"]:
+            return None
+        return zone["moisture"] or None
+
     def _check_zone(self, key: str, zone: dict[str, Any]) -> list[str]:
         found, now, get = [], dt_util.utcnow(), self.hass.states.get
         outlet = get(zone["outlet"]) if zone["outlet"] else None
@@ -829,6 +888,9 @@ class Guard:
             last = when((row or {}).get("start") or zone["created"])
             if last and now - last > timedelta(days=zone["max_days"]):
                 found.append("not_watered")
+        if key in self.rest:
+            self._below.pop(key, None)
+            found = [w for w in found if w not in AFTER_HARVEST]
         return found
 
     @callback
@@ -880,6 +942,8 @@ class Guard:
         """water, wait or ok, from the moisture and everything that speaks against it."""
         zone = self.zones[key]
         value = self.moisture(zone)
+        if key in self.rest:
+            return "ok"
         if value is None or not zone["start"] or value >= zone["start"]:
             return "ok"
         hard, soft = self.blockers(key)
@@ -1000,6 +1064,7 @@ class Guard:
                     "open": bool(self.open_row(key)),
                     "pump_on": is_open(get(zone["pump"] or "x.x")),
                     "light_off": self.light_off(zone),
+                    "rest": self.rest.get(key),
                     "run": run.as_dict() if run else None,
                     "today": self.count_today(key),
                     "litres_today": round(sum(r["litres"] or 0 for r in rows), 2),
@@ -1073,6 +1138,8 @@ class Guard:
                     soft.append("rain_soon")
                 elif self.rained():
                     soft.append("rained")
+            if key in self.rest:
+                soft.append("harvested")
             if self.light_off(zone):
                 soft.append("light_off")
             if zone["latest"] and dt_util.now().strftime("%H:%M") >= zone["latest"]:

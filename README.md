@@ -46,7 +46,7 @@ Any valve, switch or button in Home Assistant that waters something. A moisture 
 - **Stop all water:** one button closes every valve and pump.
 - **Frost and winter:** a note when frost comes, and a winter mode for the garden.
 - **AI advice:** if you have set up an AI in Home Assistant, it reads the log and names one next step.
-- **Family:** can write each watering into the care log of [Blattwächter](https://github.com/DanStasiak/blattwaechter). For the air there is [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha).
+- **Family:** linked to a planting in [Blattwächter](https://github.com/DanStasiak/blattwaechter), the warnings appear at the plant, dry soil is reported only once, each watering goes into its care log, and after the harvest the zone goes quiet ([how it works](docs/FAMILY.md)). For the air there is [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha).
 - English and German, light and dark, phone and desktop, its own window.
 
 | A zone | Phone, dark, German |

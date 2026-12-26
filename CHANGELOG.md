@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+- **Works together with Blattwächter 0.5:** choose the planting in the zone settings under More. My warnings then appear at the plant, and dry soil is reported once, by me.
+- **Quiet after the harvest:** when the planting is harvested, drying or stored, its zone no longer warns about dry soil, the probe or the tank. Running water, the pump and faults are still watched. A new planting wakes the zone up.
+- For automations: `wasserwaechter.water` asks for a clear yes (`sure`) when the planting is harvested.
+- DE: **Arbeitet mit Blattwächter 0.5 zusammen:** Wähle die Pflanzung in den Einstellungen der Zone unter Mehr. Meine Warnungen stehen dann an der Pflanze, und trockene Erde melde nur noch ich.
+- DE: **Still nach der Ernte:** Ist die Pflanzung geerntet, in der Trocknung oder im Lager, warnt ihre Zone nicht mehr vor trockener Erde, wegen des Fühlers oder des Tanks. Laufendes Wasser, Pumpe und Störungen bleiben im Blick. Eine neue Pflanzung weckt die Zone auf.
+- DE: Für Automationen: `wasserwaechter.water` verlangt ein klares Ja (`sure`), wenn die Pflanzung geerntet ist.
+
 ## 0.2.2
 - The button Water everything is now called Water the garden, because pots with a drip device never belong to it. In winter mode it steps back.
 - DE: Der Knopf Alles gießen heißt jetzt Garten gießen, weil Töpfe mit Tropfgerät nie dazugehören. In der Winterpause tritt er zurück.

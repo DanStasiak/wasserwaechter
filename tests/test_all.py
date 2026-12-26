@@ -633,3 +633,61 @@ def test_blueprints():
             schema=AUTOMATION_BLUEPRINT_SCHEMA,
         )
         assert blueprint.metadata["source_url"].endswith(str(path))
+
+
+async def test_quiet_after_harvest(hass, entry, freezer):
+    guard = hass.data[DOMAIN]
+    base = {k: v for k, v in guard.zones["pot"].items() if k != "created"}
+    guard.save_zone("pot", {**base, "planting": "tomato.g1"})
+    attention = hass.states.get("binary_sensor.pot_attention")
+    assert attention.attributes["guardian"] == "wasserwaechter"
+    assert attention.attributes["dry_probe"] == "sensor.pot"
+    guard.check()
+    freezer.tick(7 * 3600)
+    guard.check()
+    assert guard.warnings["pot"] == ["dry"] and guard.advice("pot") == "water"
+
+    def says(phase, planting="tomato.g1"):
+        hass.bus.async_fire("blattwaechter_phase_changed", {"planting": planting, "from": "x", "to": phase})
+
+    says("harvested", "basil.g1")
+    await hass.async_block_till_done()
+    assert guard.warnings["pot"] == ["dry"]
+    says("harvested")
+    await hass.async_block_till_done()
+    assert guard.warnings["pot"] == [] and guard.advice("pot") == "ok" and guard.level("pot") == "good"
+    assert "harvested" in guard.blockers("pot")[1]
+    assert hass.states.get("binary_sensor.pot_attention").attributes["dry_probe"] is None
+    assert guard._data()["rest"] == {"pot": "harvested"}
+    # Water hazards are never silenced.
+    bed = {k: v for k, v in guard.zones["bed"].items() if k != "created"}
+    guard.save_zone("bed", {**bed, "planting": "tomato.g1"})
+    says("finished")
+    await hass.async_block_till_done()
+    await switch(hass, VALVE, True)
+    freezer.tick(21 * 60)
+    guard.check()
+    assert guard.warnings["bed"] == ["open_long"]
+    await switch(hass, VALVE, False)
+    # A new planting wakes the zone up.
+    guard.save_zone("pot", {**base, "planting": "basil.g1"})
+    assert "pot" not in guard.rest and "bed" in guard.rest
+    says("growing")
+    await hass.async_block_till_done()
+    assert guard.rest == {}
+
+
+async def test_reads_the_phase_from_blattwaechter(hass, entry):
+    guard = hass.data[DOMAIN]
+    hass.states.async_set(
+        "binary_sensor.tomato",
+        "off",
+        {"guardian": "blattwaechter", "planting": "tomato.g1", "phase": "drying"},
+    )
+    base = {k: v for k, v in guard.zones["pot"].items() if k != "created"}
+    guard.save_zone("pot", {**base, "planting": "tomato.g1"})
+    assert guard.rest == {"pot": "drying"}
+    # Blattwächter gone: the zone keeps what it knows.
+    hass.states.async_remove("binary_sensor.tomato")
+    await guard.async_tick()
+    assert guard.rest == {"pot": "drying"}
