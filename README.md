@@ -54,6 +54,8 @@ Any valve, switch or button in Home Assistant that waters something. A moisture 
 |---|---|
 | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/zone.webp" width="520" alt="One zone with chart, readings and limits"> | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/phone-dark-de.webp" width="190" alt="Phone"> |
 
+> **What do you think?** One app above all three guardians, with one “Do now” list for the whole house: so far only an idea. Look at the preview and tell me with one click if you would use it: [stasiak.net](https://www.stasiak.net/#hauswaechter). It would cost a small amount; the three guardians stay free.
+
 ## Warnings
 | Warning | When |
 |---|---|

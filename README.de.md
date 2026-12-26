@@ -54,6 +54,8 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 |---|---|
 | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/zone.webp" width="520" alt="Eine Zone mit Verlauf, Messwerten und Grenzen"> | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/phone-dark-de.webp" width="190" alt="Handy"> |
 
+> **Was meinst du?** Eine App über allen drei Wächtern, mit einer Liste „Jetzt tun“ fürs ganze Haus: Bisher ist das nur eine Idee. Sieh dir die Vorschau an und sag mir mit einem Klick, ob du sie nutzen würdest: [stasiak.net](https://www.stasiak.net/de.html#hauswaechter). Sie würde einen kleinen Betrag kosten, die drei Wächter bleiben kostenlos.
+
 ## Warnungen
 | Warnung | Wann |
 |---|---|
