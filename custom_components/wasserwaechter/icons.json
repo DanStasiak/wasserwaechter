@@ -23,6 +23,9 @@
       "last_watering": {
         "default": "mdi:watering-can"
       },
+      "needs_water": {
+        "default": "mdi:water-clock"
+      },
       "status": {
         "default": "mdi:shield-check",
         "state": {

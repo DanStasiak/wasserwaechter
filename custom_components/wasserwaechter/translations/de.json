@@ -68,6 +68,9 @@
       },
       "litres_today": {
         "name": "Wasser heute"
+      },
+      "needs_water": {
+        "name": "Braucht Wasser etwa"
       }
     }
   },

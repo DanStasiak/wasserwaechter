@@ -39,6 +39,7 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 - **Protokoll:** jedes Gießen mit Menge und Feuchte vorher und nachher, egal ob Automation, Wandschalter oder Mensch.
 - **Jetzt tun:** in klaren Worten, was nicht stimmt und was hilft.
 - **Verläufe:** Bodenfeuchte über 48 Stunden oder 14 Tage, mit jedem Gießvorgang.
+- **Vorhersage:** lernt, wie schnell jede Erde trocknet, und sagt, wann sie Wasser braucht.
 - **Regen:** ein Regensensor oder dein Wetter. Gartenzonen raten dann vom Gießen ab.
 - **Von Hand gießen:** nach Minuten, Portionen oder bis die Erde feucht genug ist, auf Wunsch mit Zisternenpumpe.
 - **Alles gießen:** alle Gartenzonen nacheinander, mit einer Pause dazwischen.

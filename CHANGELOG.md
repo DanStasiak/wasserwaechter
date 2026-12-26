@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+- **Forecast:** each zone with a probe and a start value now says when it will need water, for example "in about 14 h". It learns from the last 14 days how fast this soil dries, so it works right after the update if Home Assistant has kept the history of the probe. It is an estimate, best for the next one or two days.
+- **New sensor** Needs water about, and a blueprint "water soon" that tells you a day ahead.
+- **Set the limit once:** if the linked planting in Blattwächter 0.7 has a dry limit, one tap in the zone settings takes it over.
+- DE: **Vorhersage:** Jede Zone mit Fühler und Startwert sagt jetzt, wann sie Wasser braucht, zum Beispiel „in etwa 14 h“. Sie lernt aus den letzten 14 Tagen, wie schnell diese Erde trocknet, und arbeitet sofort nach dem Update, wenn Home Assistant den Verlauf des Fühlers aufbewahrt hat. Es ist eine Schätzung, am besten für die nächsten ein bis zwei Tage.
+- DE: **Neuer Sensor** Braucht Wasser etwa, und ein Blueprint „water soon“, der einen Tag vorher Bescheid sagt.
+- DE: **Grenze nur einmal einstellen:** Hat die verknüpfte Pflanzung im Blattwächter 0.7 eine Trockengrenze, übernimmst du sie in den Einstellungen der Zone mit einem Tipp.
+
 ## 0.4.0
 - **Helps the other guardians:** Blattwächter 0.6 learns how long the soil has been wet and what the last waterings did, and Luftwächter 0.29 learns in which room something was watered.
 - For automations: the attention entity has the new attributes `room`, `wet_hours`, `last_watered` and `last_waterings`.

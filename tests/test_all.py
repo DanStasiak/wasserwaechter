@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util import yaml as yaml_util
 from pytest_homeassistant_custom_component.common import async_capture_events
 
-from custom_components.wasserwaechter import water
+from custom_components.wasserwaechter import forecast, water
 from custom_components.wasserwaechter.guard import WaterError
 
 from .conftest import DOMAIN
@@ -624,7 +624,7 @@ async def test_diagnostics_hide_names(hass, entry):
 
 def test_blueprints():
     files = list(Path("blueprints").rglob("*.yaml"))
-    assert len(files) == 4
+    assert len(files) == 5
     for path in files:
         blueprint = Blueprint(
             yaml_util.load_yaml(str(path)),
@@ -714,3 +714,67 @@ async def test_tells_room_and_wet_soil(hass, entry, freezer):
     hass.states.async_set("sensor.pot", "55")
     await hass.async_block_till_done()
     assert guard.wet_hours("pot") == 0
+
+
+def _soil(days, now=1_800_000_000.0):
+    """Watered every two days to 60 %, then 1 % per hour down to 36, half as fast below."""
+    points = []
+    for hour in range(days * 24):
+        h = hour % 48
+        points.append((now - (days * 24 - hour) * 3600, 60 - h if h <= 24 else 36 - (h - 24) / 2))
+    return points
+
+
+def test_forecast_learns_the_pace():
+    points = _soil(10)
+    assert forecast.hours_until(points, 50, 40) == pytest.approx(10, abs=0.5)
+    assert forecast.hours_until(points, 40, 30) == pytest.approx(16, abs=1)
+    assert forecast.hours_until(points, 30, 35) == 0
+    # Nothing learned, or a limit far below anything seen: no claim
+    assert forecast.hours_until(points[:2], 50, 40) is None
+    assert forecast.hours_until(points, 30, 2) is None
+    # Flicker is not a watering, and a quiet probe is filled up
+    noisy = [(at, v + (i % 2)) for i, (at, v) in enumerate(points)]
+    assert forecast.hours_until(forecast.hourly(noisy), 50, 40) == pytest.approx(10, abs=2)
+    assert len(forecast.fill([(0.0, 5.0)], 10 * 3600)) == 10
+
+
+async def test_needs_water_sensor(hass, entry, monkeypatch):
+    guard = hass.data[DOMAIN]
+    base = {k: v for k, v in guard.zones["pot"].items() if k != "created"}
+    hass.states.async_set("sensor.pot", "50")
+    now = dt_util.utcnow().timestamp()
+
+    class Seen:
+        def __init__(self, at, value):
+            self.last_updated, self.state = dt_util.utc_from_timestamp(at), str(value)
+
+    curve = [Seen(at, v) for at, v in _soil(10, now)] + [Seen(now - 60, 50)]
+    monkeypatch.setattr(guard, "_history", lambda entity_id, start: curve if "pot" in entity_id else [])
+    guard.save_zone("pot", {**base, "start": 40})
+    await hass.async_block_till_done()
+    await guard.async_learn()
+    hours = (guard.dry_at("pot") - dt_util.utcnow()).total_seconds() / 3600
+    assert 8 <= hours <= 12
+    assert state(hass, "sensor.pot_needs_water_about") == guard.dry_at("pot").isoformat()
+    assert hass.states.get("binary_sensor.pot_attention").attributes["dry_at"]
+    assert state(hass, "sensor.bed_needs_water_about") == "unknown"
+    # Just watered: say nothing until the effect is known
+    await press(hass)
+    assert guard.dry_at("pot") is None
+
+
+async def test_reads_real_history(hass, entry):
+    from pytest_homeassistant_custom_component.components.recorder.common import (
+        async_wait_recording_done,
+    )
+
+    for value in ("52", "51", "50"):
+        hass.states.async_set("sensor.pot", value)
+        await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    guard = hass.data[DOMAIN]
+    rows = await hass.async_add_executor_job(guard._history, "sensor.pot", dt_util.utcnow() - timedelta(days=1))
+    assert [r.state for r in rows][-3:] == ["52", "51", "50"]
+    await guard.async_learn()
+    assert guard.dry_at("pot") is None  # far too little to learn from

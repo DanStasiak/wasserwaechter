@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
+from homeassistant.components.recorder import get_instance, history
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -25,6 +26,7 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from . import forecast
 from .const import (
     AFTER_HARVEST,
     DOMAIN,
@@ -53,6 +55,7 @@ _LOGGER = logging.getLogger(__name__)
 TICK = timedelta(seconds=30)
 SAVE_DELAY = 5
 RAIN_HOURS = 12
+LEARN_DAYS = 14
 PLANTINGS = "blattwaechter"
 GONE = ("unknown", "unavailable", "")
 OPEN = ("on", "open", "opening")
@@ -121,6 +124,8 @@ class Guard:
         self.last_rain: str | None = None
         self.winter_since: str | None = None
         self.notices: list[str] = []
+        # When the soil will reach the start value, learned from how it dried before
+        self._dry_at: dict[str, datetime] = {}
         self.admin_only = False
         self._listeners: list[Callable[[bool], None]] = []
         self._stops: list[Callable[[], None]] = []
@@ -192,6 +197,10 @@ class Guard:
                 cancel_on_shutdown=True,
             ),
             async_call_later(self.hass, 20, self.async_forecast),
+            async_track_time_interval(
+                self.hass, self.async_learn, timedelta(hours=1), cancel_on_shutdown=True
+            ),
+            async_call_later(self.hass, 40, self.async_learn),
             self.hass.bus.async_listen(f"{PLANTINGS}_phase_changed", self._phase),
         ]
         await self.async_tick()
@@ -284,9 +293,11 @@ class Guard:
         self._catch_up(key, zone)
         self._read_phases()
         self._follow()
+        self._dry_at.pop(key, None)
         self.check()
         self.save()
         self.tell(True)
+        self.hass.async_create_task(self.async_learn())
         return key
 
     @callback
@@ -708,6 +719,8 @@ class Guard:
         self.check()
         if changed or rest:
             self.save()
+        if changed:
+            self.hass.async_create_task(self.async_learn())
         self.tell(changed)
         for entity_id in list(self.opened):
             if entity_id in self.held():
@@ -1070,6 +1083,59 @@ class Guard:
         self.check()
         self.tell()
 
+    async def async_learn(self, *_: Any) -> None:
+        """Work out when each zone will need water, from the last two weeks."""
+        now = dt_util.utcnow()
+        found: dict[str, datetime] = {}
+        for key, zone in list(self.zones.items()):
+            limit, value = zone["start"], self.moisture(zone)
+            if value is None or not limit or key in self.rest:
+                continue
+            states = await get_instance(self.hass).async_add_executor_job(
+                self._history, zone["moisture"], now - timedelta(days=LEARN_DAYS)
+            )
+            points = [
+                (state.last_updated.timestamp(), value)
+                for state in states
+                if (value := number(state)) is not None and 0 < value < 100
+            ]
+            hours = await self.hass.async_add_executor_job(
+                self._hours, points, now.timestamp(), limit
+            )
+            if hours:
+                at = now + timedelta(hours=hours, minutes=30)
+                found[key] = at.replace(minute=0, second=0, microsecond=0)
+        self._dry_at = found
+        self.tell()
+
+    def _history(self, entity_id: str, start: datetime) -> list[State]:
+        rows = history.state_changes_during_period(
+            self.hass, start, entity_id=entity_id, no_attributes=True
+        )
+        return rows.get(entity_id, [])
+
+    @staticmethod
+    def _hours(
+        points: list[tuple[float, float]], now: float, limit: float
+    ) -> float | None:
+        curve = forecast.hourly(forecast.fill(points, now))
+        return forecast.hours_until(curve, curve[-1][1], limit) if curve else None
+
+    def dry_at(self, key: str) -> datetime | None:
+        """When the zone will need water. Nothing while that cannot be said."""
+        zone, row, at = self.zones[key], self.last_row(key), self._dry_at.get(key)
+        # Right after a watering the old answer is wrong and the new one not yet known.
+        if at is None or key in self.rest or (row and row["result"] is None):
+            return None
+        if zone["kind"] == "garden" and (
+            self.settings["winter"] or self.raining() or self.rain_soon()
+        ):
+            return None
+        value = self.moisture(zone)
+        if value is None or not zone["start"] or value <= zone["start"]:
+            return None
+        return at if at > dt_util.utcnow() else None
+
     # ---- switching ----
 
     async def async_switch(self, entity_id: str, on: bool) -> None:
@@ -1116,6 +1182,7 @@ class Guard:
                     "hard": hard,
                     "soft": soft,
                     "advice": self.advice(key),
+                    "dry_at": at.isoformat() if (at := self.dry_at(key)) else None,
                     "week": self.total(key, 7),
                     "month": self.total(key, 30),
                 }

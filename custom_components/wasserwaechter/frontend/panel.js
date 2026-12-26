@@ -24,6 +24,7 @@ const T = {
   leftMin: ["{a} min left", "noch {a} min"], turn: ["{a} given", "{a} gegeben"], upTo: ["up to {a} %", "bis {a} %"],
   askAi: ["Ask the AI", "KI fragen"], aiBusy: ["The AI is thinking …", "Die KI denkt nach …"], aiBy: ["Written by AI. It only advises and can be wrong.", "Von KI geschrieben. Sie rät nur und kann sich irren."], aiTip: ["Next step", "Nächster Schritt"],
   adv_rest: ["Harvested. I stay quiet until something new grows here.", "Geerntet. Ich bleibe still, bis hier etwas Neues wächst."], restT: ["Harvested", "Geerntet"], restP: ["The planting linked to this zone is harvested, so I no longer warn about dry soil, the probe or the tank. Running water, the pump and faults I still watch.", "Die verknüpfte Pflanzung ist geerntet. Darum warne ich nicht mehr vor trockener Erde, wegen des Fühlers oder des Tanks. Laufendes Wasser, die Pumpe und Störungen behalte ich weiter im Blick."], restN: ["Something new in this pot? Choose its planting in the settings, or none, and I wake up.", "Wächst hier etwas Neues? Wähle in den Einstellungen die neue Pflanzung oder keine, dann wache ich wieder auf."],
+  dryIn: ["Needs water in about {a}.", "Braucht in etwa {a} Wasser."], hours: ["{a} h", "{a} h"], hour1: ["1 h", "1 h"], days: ["{a} days", "{a} Tagen"], lineTake: ["Take over {a} % from Blattwächter", "{a} % aus Blattwächter übernehmen"], lineDiff: ["Blattwächter has another limit for this plant: {a} %.", "Blattwächter hat für diese Pflanze eine andere Grenze: {a} %."],
   adv_ok: ["Fine for now.", "Passt gerade."], adv_soon: ["Below your start value.", "Unter deinem Startwert."], adv_rain: ["Below your start value, but rain is coming.", "Unter deinem Startwert, aber Regen kommt."], adv_none: ["Watching what waters it.", "Ich sehe, was hier gießt."], adv_wait: ["The probe gives no reading right now.", "Der Fühler liefert gerade keinen Wert."], adv_wet: ["Wet enough.", "Feucht genug."],
   amountMin: ["How many minutes?", "Wie viele Minuten?"], amountPort: ["How many portions?", "Wie viele Portionen?"], target: ["Until {a} % is reached (at most {b} portions)", "Bis {a} % erreicht sind (höchstens {b} Portionen)"], usePump: ["Use the pump (off: water from the mains)", "Pumpe benutzen (aus: Wasser aus der Leitung)"],
   sure: ["I know. Water anyway.", "Ich weiß. Trotzdem gießen."], cannot: ["Not possible right now", "Geht gerade nicht"], careful: ["Better wait", "Besser warten"],
@@ -252,8 +253,11 @@ class WasserwaechterPanel extends HTMLElement {
     if (z.rest) return this.t("adv_rest");
     if (v == null) return this.t(c.moisture ? "adv_wait" : "adv_none");
     if (c.start && v < c.start) return this.t(z.soft.includes("rain_soon") || z.soft.includes("raining") ? "adv_rain" : "adv_soon");
-    return this.t(c.stop && v >= c.stop ? "adv_wet" : "adv_ok");
+    const text = this.t(c.stop && v >= c.stop ? "adv_wet" : "adv_ok"); return z.dry_at ? `${text} ${this.t("dryIn", this._until(z.dry_at))}` : text;
   }
+  _until(x) { const h = Math.max(1, Math.round((new Date(x) - Date.now()) / 3600000)); return h < 36 ? this.t("hours", h) : this.t("days", this.n(Math.round(h / 12) / 2)); }
+  /* The dry limit of the linked planting, from the attention entity of Blattwächter (docs/FAMILY.md) */
+  _line(planting) { const s = planting && Object.values(this._hass.states).find((x) => x.attributes.guardian === "blattwaechter" && x.attributes.planting === planting); return s?.attributes.water_line || null; }
   _runText(z) {
     const r = z.run; if (!r) return z.open ? this.t("running") : "";
     if (z.press) return `${this.t("running")} · ${this.t("turn", r.done)}${r.amount ? ` / ${r.amount}` : z.cfg.stop ? ` · ${this.t("upTo", this.n(z.cfg.stop))}` : ""}`;
@@ -293,7 +297,7 @@ class WasserwaechterPanel extends HTMLElement {
     return this._head(z.level, c.name, run || this._advice(z), true) + `<div class="acts" style="margin-bottom:4px">${w && c.outlet && !run ? `<button class="btn go" data-a="water" data-id="${esc(z.id)}">${esc(this.t("waterDots"))}</button>` : ""}${w ? `<button class="btn" data-a="edit" data-id="${esc(z.id)}">${esc(this.t("settings"))}</button>` : ""}${w && this._s.ai && c.ai ? `<button class="btn" data-a="ai" data-id="${esc(z.id)}" ${ai?.busy ? "disabled" : ""}>✨ ${esc(this.t(ai?.busy ? "aiBusy" : "askAi"))}</button>` : ""}</div>
       <div class="cols">${z.warnings.length ? `<section class="card wide"><h2>${esc(this.t("donow"))}</h2>${this._warns([z])}</section>` : ""}${z.rest ? `<section class="card wide"><h2>${esc(this.t("restT"))}</h2><p>${esc(this.t("restP"))}</p><p style="margin:0">${esc(this.t("restN"))}</p>${w ? `<p style="margin:10px 0 0"><button class="btn" data-a="edit" data-id="${esc(z.id)}">${esc(this.t("settings"))}</button></p>` : ""}</section>` : ""}${ai && !ai.busy ? `<section class="card wide" aria-live="polite"><h2>${esc(this.t("askAi"))}</h2>${ai.fail ? `<p>${esc(ai.fail)}</p>` : `<p>${esc(ai.text)}</p>${ai.tip ? `<p><b>${esc(this.t("aiTip"))}:</b> ${esc(ai.tip)}</p>` : ""}<p class="muted sm" style="margin:0">${esc(this.t("aiBy"))}</p>`}</section>` : ""}
       ${c.moisture ? `<section class="card wide"><div class="ch"><h2>${esc(this.t("chart"))}</h2><div class="seg">${["48", "14"].map((r) => `<button data-a="range" data-id="${r}" aria-pressed="${r === this._range}">${esc(this.t(r === "48" ? "h48" : "d14"))}</button>`).join("")}</div></div><div id="ch" style="min-height:220px"></div><p class="sm muted tip" id="tip" style="margin:6px 0 0">${esc(this.t("drops"))}</p></section>` : ""}
-      <section class="card"><h2>${esc(this.t("readings"))}</h2><div class="vals">${vals.join("")}</div></section><section class="card"><h2>${esc(this.t("limits"))}</h2><dl>${lim.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl></section>
+      <section class="card"><h2>${esc(this.t("readings"))}</h2><div class="vals">${vals.join("")}</div></section><section class="card"><h2>${esc(this.t("limits"))}</h2><dl>${lim.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>${this._line(c.planting) && this._line(c.planting) !== c.start ? `<p class="sm muted" style="margin:10px 0 0">${esc(this.t("lineDiff", this.n(this._line(c.planting))))}</p>` : ""}</section>
       <section class="card wide"><h2>${esc(this.t("log"))}</h2>${this._logList(this._log.filter((r) => r.zone === z.id))}</section></div>`;
   }
 
@@ -358,7 +362,12 @@ class WasserwaechterPanel extends HTMLElement {
     if (ENT[k]) return `<label class="fl full">${lab()}${this._ent(k, v)}<span class="now" style="margin:0">${this._reading(v)}</span>${help}</label>`;
     const [a, b] = RANGE[k];
     const flow = k === "flow" ? `<span class="only-press">${esc(this.t("f_flow_p"))}</span><span class="only-open">${esc(this.t("f_flow_o"))}</span>` : lab();
-    return `<label class="fl ${cls}">${flow}<span class="un" style="font-weight:400;margin:0"><input class="in" type="number" inputmode="decimal" name="${k}" min="${a}" max="${b}" step="${k === "max_run" || k === "max_day" ? 1 : "any"}" value="${v ?? ""}">${UNIT[k] || ""}</span>${help}</label>`;
+    return `<label class="fl ${cls}">${flow}<span class="un" style="font-weight:400;margin:0"><input class="in" type="number" inputmode="decimal" name="${k}" min="${a}" max="${b}" step="${k === "max_run" || k === "max_day" ? 1 : "any"}" value="${v ?? ""}">${UNIT[k] || ""}</span>${help}</label>${k === "start" ? `<div class="fl full" id="line" hidden></div>` : ""}`;
+  }
+  _lineHint() {
+    const f = this._d.querySelector("form"), box = this._d.querySelector("#line"); if (!box) return;
+    const l = this._line(f.planting?.value), on = l && Number(f.start.value) !== l; box.hidden = !on;
+    box.innerHTML = on ? `<button type="button" class="btn" data-a="line" data-id="${l}">${esc(this.t("lineTake", this.n(l)))}</button>` : "";
   }
   _ent(k, v) { return `<input class="in" name="${k}" list="l-${k}" value="${esc(v)}" placeholder="${ENT[k][0][0]}. …" autocomplete="off" spellcheck="false" autocapitalize="off" ${LISTS.has(k) ? `aria-label="${esc(this.t("f_" + k))}"` : ""}>`; }
   _zoneForm(id, sec) {
@@ -366,7 +375,7 @@ class WasserwaechterPanel extends HTMLElement {
     const lists = Object.keys(ENT).filter((k) => !HOUSE.has(k)).map((k) => `<datalist id="l-${k}">${this._choices(k)}</datalist>`).join("");
     const body = Object.entries(FIELDS).map(([s, ks], i) => `<details data-s="${s}" ${(sec ? s === sec : id ? i < 1 : i < 3) ? "open" : ""}><summary>${esc(this.t("s_" + s))}</summary><div class="fg">${ks.map((k) => this._field(k, c[k], only[k])).join("")}</div></details>`).join("");
     this._dlg(this.t(id ? "editZoneT" : "addZoneT"), body + lists, `${id ? `<button type="button" class="btn left" data-a="del">${esc(this.t("del"))}</button>` : ""}<button type="button" class="btn" data-a="close">${esc(this.t("cancel"))}</button><button class="btn go">${esc(this.t("save"))}</button>`, "zone");
-    this._press(); if (sec) this._d.querySelector(`[data-s="${sec}"]`)?.scrollIntoView({ block: "start" }); else if (!id) this._d.querySelector("[name=name]").focus();
+    this._press(); this._lineHint(); if (sec) this._d.querySelector(`[data-s="${sec}"]`)?.scrollIntoView({ block: "start" }); else if (!id) this._d.querySelector("[name=name]").focus();
   }
   _press() { const f = this._d.querySelector("form"), v = f?.outlet?.value || ""; if (!f?.outlet) return; const b = /^(input_)?button\./.test(v); f.classList.toggle("press", b); f.classList.toggle("open", !b); }
   _houseForm() {
@@ -421,6 +430,7 @@ class WasserwaechterPanel extends HTMLElement {
       case "help": this._help(); break;
       case "goto": this._goto(id); break;
       case "close": this._d.close(); break;
+      case "line": this._d.querySelector("[name=start]").value = id; this._lineHint(); break;
       case "add": this._zoneForm(null); break;
       case "edit": this._zoneForm(id); break;
       case "house": this._houseForm(); break;
@@ -443,6 +453,7 @@ class WasserwaechterPanel extends HTMLElement {
   _input(e) {
     const f = e.target;
     if (f.name === "outlet") this._press();
+    if (f.name === "planting" || f.name === "start") this._lineHint();
     if (this._d.querySelector("[data-form=all]") && f.type === "checkbox") { this._allCheck(); return; }
     if (f.list && !LISTS.has(f.name)) { const n = f.parentNode.querySelector(".now"); if (n) n.innerHTML = this._hass.states[f.value] ? this._reading(f.value) : ""; }
     if (LISTS.has(f.name)) { const all = [...this._d.querySelectorAll(`[name=${f.name}]`)]; if (f.value && f === all[all.length - 1] && all.length < 10) f.insertAdjacentHTML("afterend", this._ent(f.name, "")); }

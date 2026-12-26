@@ -53,6 +53,16 @@ class LastSensor(ZoneEntity, SensorEntity):
         }
 
 
+class DrySensor(ZoneEntity, SensorEntity):
+    """When the soil will need water again, at the usual pace."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def read(self, zone: dict[str, Any]) -> None:
+        """Unknown until it has seen the soil dry."""
+        self._attr_native_value = self.guard.dry_at(self.key)
+
+
 class TodaySensor(ZoneEntity, SensorEntity):
     """How often water ran today."""
 
@@ -99,7 +109,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Five per zone."""
+    """Six per zone."""
     follow(
         hass,
         entry,
@@ -107,6 +117,7 @@ async def async_setup_entry(
         lambda guard, key: [
             StatusSensor(guard, key, "status"),
             LastSensor(guard, key, "last_watering"),
+            DrySensor(guard, key, "needs_water"),
             TodaySensor(guard, key, "waterings_today"),
             WeekSensor(guard, key, "waterings_week"),
             LitresSensor(guard, key, "litres_today"),

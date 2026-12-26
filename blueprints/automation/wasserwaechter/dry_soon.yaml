@@ -1,0 +1,51 @@
+blueprint:
+  name: Wasserwächter - water soon
+  description: >
+    Tells you once a day which plants will need water within the next hours, so you can
+    water before they are dry. In your actions you can use the variable `dry`, one line per plant.
+  domain: automation
+  author: Dan Stasiak
+  source_url: https://github.com/DanStasiak/wasserwaechter/blob/main/blueprints/automation/wasserwaechter/dry_soon.yaml
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    zones:
+      name: Zones
+      description: The sensors "Needs water about" of the zones you water by hand.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: wasserwaechter
+              domain: sensor
+              device_class: timestamp
+    at:
+      name: Time
+      default: "18:00:00"
+      selector:
+        time:
+    hours:
+      name: Look ahead
+      default: 24
+      selector:
+        number:
+          min: 1
+          max: 96
+          unit_of_measurement: h
+    actions:
+      name: Actions
+      description: "What to do, for example a notification with the text: {{ dry }}"
+      selector:
+        action:
+mode: single
+triggers:
+  - trigger: time
+    at: !input at
+variables:
+  zones: !input zones
+  hours: !input hours
+  dry: >-
+    {% for z in zones if states(z) not in ['unknown', 'unavailable'] and as_datetime(states(z)) <= now() + timedelta(hours=hours) %}{{ device_name(z) }}: {{ as_local(as_datetime(states(z))).strftime('%a %H:%M') }}
+    {% endfor %}
+conditions: "{{ dry | trim | length > 0 }}"
+actions: !input actions
