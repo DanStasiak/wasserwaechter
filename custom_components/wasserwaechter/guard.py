@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any
 import voluptuous as vol
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_state_change_event,
@@ -102,6 +104,8 @@ class Guard:
         # What Wasserwächter itself switched on and has not yet seen off again.
         self.opened: list[str] = []
         self._below: dict[str, str] = {}
+        # Since when the soil is at or above the stop value
+        self._wet: dict[str, str] = {}
         self.warnings: dict[str, list[str]] = {}
         # Zones whose planting is harvested, with its phase. A new planting ends it.
         self.rest: dict[str, str] = {}
@@ -143,6 +147,7 @@ class Guard:
         self.opened = list(data.get("opened") or [])
         self._below = dict(data.get("below") or {})
         self.rest = dict(data.get("rest") or {})
+        self._wet = dict(data.get("wet") or {})
         self.last_rain = data.get("last_rain")
         self.winter_since = data.get("winter_since")
 
@@ -154,6 +159,7 @@ class Guard:
             "opened": self.opened,
             "below": self._below,
             "rest": self.rest,
+            "wet": self._wet,
             "last_rain": self.last_rain,
             "winter_since": self.winter_since,
         }
@@ -273,6 +279,8 @@ class Guard:
             self.rest.pop(key, None)
         self.zones[key] = zone
         self._below.pop(key, None)
+        if old and (old["moisture"], old["stop"]) != (zone["moisture"], zone["stop"]):
+            self._wet.pop(key, None)
         self._catch_up(key, zone)
         self._read_phases()
         self._follow()
@@ -292,6 +300,7 @@ class Guard:
         self._below.pop(key, None)
         self.warnings.pop(key, None)
         self.rest.pop(key, None)
+        self._wet.pop(key, None)
         self.log = [r for r in self.log if r["zone"] != key]
         self._follow()
         self.save()
@@ -368,6 +377,7 @@ class Guard:
         for key in zones:
             self._below.pop(key, None)
             self.rest.pop(key, None)
+            self._wet.pop(key, None)
             self._catch_up(key, self.zones[key])
         self._follow()
         self.check()
@@ -809,6 +819,35 @@ class Guard:
                 )
         return changed
 
+    def wet_hours(self, key: str) -> int:
+        """Whole hours the soil has been at or above the stop value."""
+        since = when(self._wet.get(key))
+        return int((dt_util.utcnow() - since).total_seconds() // 3600) if since else 0
+
+    def room(self, key: str) -> str | None:
+        """The area a pot stands in: that of its probe, else of its outlet."""
+        zone = self.zones[key]
+        if zone["kind"] == "garden":
+            return None
+        for entity_id in (zone["moisture"], zone["outlet"]):
+            entry = er.async_get(self.hass).async_get(entity_id) if entity_id else None
+            if entry is None:
+                continue
+            if entry.area_id:
+                return entry.area_id
+            device = entry.device_id and dr.async_get(self.hass).async_get(
+                entry.device_id
+            )
+            if device and device.area_id:
+                return device.area_id
+        return None
+
+    def last_waterings(self, key: str, count: int = 5) -> list[dict[str, Any]]:
+        """The newest finished waterings, oldest first, for the other guardians."""
+        rows = [r for r in self.log[-300:] if r["zone"] == key and r["end"]][-count:]
+        names = ("start", "minutes", "presses", "litres", "before", "after", "result")
+        return [{name: row[name] for name in names} for row in rows]
+
     def dry_probe(self, key: str) -> str | None:
         """The probe this zone warns about when it is dry, for Blattwächter."""
         zone = self.zones[key]
@@ -877,6 +916,12 @@ class Guard:
                 found.append("dry")
         elif value is not None:
             self._below.pop(key, None)
+
+        if value is not None:
+            if zone["stop"] and value >= zone["stop"]:
+                self._wet.setdefault(key, now.isoformat())
+            else:
+                self._wet.pop(key, None)
 
         if self.count_today(key) > zone["max_day"]:
             found.append("too_many")

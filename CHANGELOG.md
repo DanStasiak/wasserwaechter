@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+- **Helps the other guardians:** Blattwächter 0.6 learns how long the soil has been wet and what the last waterings did, and Luftwächter 0.29 learns in which room something was watered.
+- For automations: the attention entity has the new attributes `room`, `wet_hours`, `last_watered` and `last_waterings`.
+- DE: **Hilft den anderen Wächtern:** Blattwächter 0.6 erfährt, wie lange die Erde schon nass ist und was die letzten Gießvorgänge bewirkt haben, und Luftwächter 0.29, in welchem Raum gegossen wurde.
+- DE: Für Automationen: Die Entität Aufmerksamkeit hat die neuen Attribute `room`, `wet_hours`, `last_watered` und `last_waterings`.
+
 ## 0.3.0
 - **Works together with Blattwächter 0.5:** choose the planting in the zone settings under More. My warnings then appear at the plant, and dry soil is reported once, by me.
 - **Quiet after the harvest:** when the planting is harvested, drying or stored, its zone no longer warns about dry soil, the probe or the tank. Running water, the pump and faults are still watched. A new planting wakes the zone up.

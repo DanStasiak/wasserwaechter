@@ -691,3 +691,26 @@ async def test_reads_the_phase_from_blattwaechter(hass, entry):
     hass.states.async_remove("binary_sensor.tomato")
     await guard.async_tick()
     assert guard.rest == {"pot": "drying"}
+
+
+async def test_tells_room_and_wet_soil(hass, entry, freezer):
+    from homeassistant.helpers import area_registry as ar
+    from homeassistant.helpers import entity_registry as er
+
+    guard = hass.data[DOMAIN]
+    office = ar.async_get(hass).async_create("Office")
+    er.async_get(hass).async_update_entity(DRIP, area_id=office.id)
+    await press(hass)
+    hass.states.async_set("sensor.pot", "61")
+    await hass.async_block_till_done()
+    freezer.tick(25 * 3600)
+    await guard.async_tick()
+    says = hass.states.get("binary_sensor.pot_attention").attributes
+    assert says["room"] == office.id and says["wet_hours"] == 25
+    assert says["last_watered"] == guard.last_row("pot")["start"]
+    assert says["last_waterings"][0]["presses"] == 1 and "id" not in says["last_waterings"][0]
+    assert hass.states.get("binary_sensor.bed_attention").attributes["room"] is None
+    assert "pot" in guard._data()["wet"]
+    hass.states.async_set("sensor.pot", "55")
+    await hass.async_block_till_done()
+    assert guard.wet_hours("pot") == 0

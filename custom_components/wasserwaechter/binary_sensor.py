@@ -23,9 +23,11 @@ class AttentionSensor(ZoneEntity, BinarySensorEntity):
     """On while there is a warning."""
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _unrecorded_attributes = frozenset({"last_waterings", "wet_hours"})
 
     def read(self, zone: dict[str, Any]) -> None:
         """List the reasons."""
+        rows = self.guard.last_waterings(self.key)
         reasons = self.guard.warnings.get(self.key, [])
         self._attr_is_on = bool(reasons)
         self._attr_extra_state_attributes = {
@@ -37,6 +39,10 @@ class AttentionSensor(ZoneEntity, BinarySensorEntity):
             "planting": zone["planting"] or None,
             "dry_probe": self.guard.dry_probe(self.key),
             "harvested": self.key in self.guard.rest,
+            "room": self.guard.room(self.key),
+            "wet_hours": self.guard.wet_hours(self.key),
+            "last_watered": rows[-1]["start"] if rows else None,
+            "last_waterings": rows,
         }
 
 
