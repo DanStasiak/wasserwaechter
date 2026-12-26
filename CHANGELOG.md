@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Fixed: the new forecast could still be running while Home Assistant shut down or the integration was reloaded.
+- DE: Behoben: Die neue Vorhersage konnte noch laufen, während Home Assistant herunterfuhr oder die Integration neu geladen wurde.
+
 ## 0.5.0
 - **Forecast:** each zone with a probe and a start value now says when it will need water, for example "in about 14 h". It learns from the last 14 days how fast this soil dries, so it works right after the update if Home Assistant has kept the history of the probe. It is an estimate, best for the next one or two days.
 - **New sensor** Needs water about, and a blueprint "water soon" that tells you a day ahead.

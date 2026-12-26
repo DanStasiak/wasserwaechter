@@ -6,6 +6,7 @@ or a person's automation asks for it.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
 from collections.abc import Callable
@@ -126,6 +127,7 @@ class Guard:
         self.notices: list[str] = []
         # When the soil will reach the start value, learned from how it dried before
         self._dry_at: dict[str, datetime] = {}
+        self._learning: asyncio.Task[None] | None = None
         self.admin_only = False
         self._listeners: list[Callable[[bool], None]] = []
         self._stops: list[Callable[[], None]] = []
@@ -198,9 +200,9 @@ class Guard:
             ),
             async_call_later(self.hass, 20, self.async_forecast),
             async_track_time_interval(
-                self.hass, self.async_learn, timedelta(hours=1), cancel_on_shutdown=True
+                self.hass, self.learn, timedelta(hours=1), cancel_on_shutdown=True
             ),
-            async_call_later(self.hass, 40, self.async_learn),
+            async_call_later(self.hass, 40, self.learn),
             self.hass.bus.async_listen(f"{PLANTINGS}_phase_changed", self._phase),
         ]
         await self.async_tick()
@@ -215,6 +217,9 @@ class Guard:
         if self._unfollow:
             self._unfollow()
             self._unfollow = None
+        if self._learning:
+            self._learning.cancel()
+            self._learning = None
 
     def _catch_up(self, key: str, zone: dict[str, Any]) -> None:
         """After a restart: finish or continue rows that were still open."""
@@ -297,7 +302,7 @@ class Guard:
         self.check()
         self.save()
         self.tell(True)
-        self.hass.async_create_task(self.async_learn())
+        self.learn()
         return key
 
     @callback
@@ -720,7 +725,7 @@ class Guard:
         if changed or rest:
             self.save()
         if changed:
-            self.hass.async_create_task(self.async_learn())
+            self.learn()
         self.tell(changed)
         for entity_id in list(self.opened):
             if entity_id in self.held():
@@ -1082,6 +1087,17 @@ class Guard:
         self.low_ahead = lows.get("ahead")
         self.check()
         self.tell()
+
+    @callback
+    def learn(self, *_: Any) -> None:
+        """Work out the forecast in the background, one at a time."""
+        if self._learning:
+            self._learning.cancel()
+            self._learning = None
+        if not self.hass.is_stopping:
+            self._learning = self.hass.async_create_background_task(
+                self.async_learn(), f"{DOMAIN} forecast"
+            )
 
     async def async_learn(self, *_: Any) -> None:
         """Work out when each zone will need water, from the last two weeks."""
