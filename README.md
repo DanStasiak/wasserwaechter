@@ -95,3 +95,5 @@ Settings → **Save as file**, then **Load a file** on the other one. Zones, lim
 Automatic watering by Wasserwächter itself is planned, once watching has proven itself.
 
 [Changelog](CHANGELOG.md) · [Help](SUPPORT.md) · [MIT license](LICENSE) · [Buy me a coffee](https://buymeacoffee.com/dstasiak) · [PayPal](https://paypal.biz/DanStasiak)
+
+<p align="center"><a href="https://www.stasiak.net"><img src="https://www.stasiak.net/brand/banner-github.png" width="640" alt="Dan Stasiak: Home Assistant tools, 3D prints, smart caravan"></a></p>

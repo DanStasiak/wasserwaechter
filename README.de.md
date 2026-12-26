@@ -95,3 +95,5 @@ Einstellungen → **Als Datei speichern**, dann auf dem anderen Home Assistant *
 Automatisches Gießen durch Wasserwächter selbst ist geplant, sobald sich das Beobachten bewährt hat.
 
 [Änderungen](CHANGELOG.md) · [Hilfe](SUPPORT.md) · [MIT-Lizenz](LICENSE) · [Kaffee spendieren](https://buymeacoffee.com/dstasiak) · [PayPal](https://paypal.biz/DanStasiak)
+
+<p align="center"><a href="https://www.stasiak.net"><img src="https://www.stasiak.net/brand/banner-github.png" width="640" alt="Dan Stasiak: Home Assistant tools, 3D prints, smart caravan"></a></p>
