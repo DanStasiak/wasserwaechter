@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+- The button Water everything is now called Water the garden, because pots with a drip device never belong to it. In winter mode it steps back.
+- DE: Der Knopf Alles gießen heißt jetzt Garten gießen, weil Töpfe mit Tropfgerät nie dazugehören. In der Winterpause tritt er zurück.
+- If you like the app, you can now also support it via PayPal, next to the coffee link.
+- DE: Wenn dir die App gefällt, kannst du sie jetzt auch per PayPal unterstützen, neben dem Kaffee-Link.
+
 ## 0.2.1
 - Fixed: tapping Save after loading a file put the old settings for rain, weather and winter back. The window now closes by itself after loading.
 - Fixed: the weather was read only up to an hour after loading a file, and an open page did not follow a reload of the integration.

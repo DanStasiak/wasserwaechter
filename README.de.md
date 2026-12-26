@@ -7,7 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/DanStasiak/wasserwaechter)](https://github.com/DanStasiak/wasserwaechter/releases)
 ![Home Assistant 2026.10+](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-41BDF5.svg)
 [![License: MIT](https://img.shields.io/github/license/DanStasiak/wasserwaechter)](LICENSE)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dstasiak)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dstasiak) [![Unterstützen per PayPal](https://img.shields.io/badge/PayPal-Unterstützen-0070BA?logo=paypal&logoColor=white)](https://paypal.biz/DanStasiak)
 
 🇬🇧 [English version](README.md)
 
@@ -94,4 +94,4 @@ Einstellungen → **Als Datei speichern**, dann auf dem anderen Home Assistant *
 ## Als Nächstes
 Automatisches Gießen durch Wasserwächter selbst ist geplant, sobald sich das Beobachten bewährt hat.
 
-[Änderungen](CHANGELOG.md) · [Hilfe](SUPPORT.md) · [MIT-Lizenz](LICENSE) · [Kaffee spendieren](https://buymeacoffee.com/dstasiak)
+[Änderungen](CHANGELOG.md) · [Hilfe](SUPPORT.md) · [MIT-Lizenz](LICENSE) · [Kaffee spendieren](https://buymeacoffee.com/dstasiak) · [PayPal](https://paypal.biz/DanStasiak)

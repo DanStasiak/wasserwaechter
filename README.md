@@ -7,7 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/DanStasiak/wasserwaechter)](https://github.com/DanStasiak/wasserwaechter/releases)
 ![Home Assistant 2026.10+](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-41BDF5.svg)
 [![License: MIT](https://img.shields.io/github/license/DanStasiak/wasserwaechter)](LICENSE)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dstasiak)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dstasiak) [![Support via PayPal](https://img.shields.io/badge/PayPal-Support-0070BA?logo=paypal&logoColor=white)](https://paypal.biz/DanStasiak)
 
 🇩🇪 [Deutsche Version](README.de.md)
 
@@ -94,4 +94,4 @@ Settings → **Save as file**, then **Load a file** on the other one. Zones, lim
 ## Next
 Automatic watering by Wasserwächter itself is planned, once watching has proven itself.
 
-[Changelog](CHANGELOG.md) · [Help](SUPPORT.md) · [MIT license](LICENSE) · [Buy me a coffee](https://buymeacoffee.com/dstasiak)
+[Changelog](CHANGELOG.md) · [Help](SUPPORT.md) · [MIT license](LICENSE) · [Buy me a coffee](https://buymeacoffee.com/dstasiak) · [PayPal](https://paypal.biz/DanStasiak)
