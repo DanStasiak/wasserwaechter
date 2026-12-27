@@ -65,8 +65,15 @@ Wasserwächter hat seine eigene Seite und passt außerdem auf jede Seite deines 
 type: custom:wasserwaechter-card
 zone: Tomaten       # weglassen für die Kurzform
 # zones: [Rasen, Hecke]   title: Garten      (nur Kurzform)
+# water: true         # mehrere Zonen als Panel mit Gießen
 # chart: false   readings: false   controls: false   language: de
 ```
+
+**Ein Panel für den Garten.** Mit `water: true` bekommt jede Zone eine Zeile mit dem letzten Gießen und einem Knopf zum Gießen. Alles gießen, Nur Pumpe und Stopp stehen darunter, Regen, Außentemperatur und Winterpause darüber. Jedes Gießen kann die Pumpe oder die Wasserleitung nutzen.
+
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/garden-de.webp" width="420" alt="Gartenpanel mit drei Zonen"></p>
+
+**Hast du schon eine Seite voller Karten?** [So ersetzt du alte Karten durch unsere](docs/PANELS.de.md) zeigt Schritt für Schritt, was du ersetzt, was du behältst und wie nichts verloren geht.
 
 **Drei Wächter, eine Karte.** Die Karte von [Blattwächter](https://github.com/DanStasiak/blattwaechter) kann Pflanze, Wasser und Luft als drei Reiter zeigen. Ist die Zone mit einer Pflanzung verbunden, zeigt der Topf die Pflanze in ihrer Wachstumsstufe.
 

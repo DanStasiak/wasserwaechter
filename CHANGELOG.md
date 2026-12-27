@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+- **New: a panel for your garden.** Leave the zone of the card empty and switch on *Panel with watering*. Each zone gets one line with its last watering and a Water button. Below are Water everything, Pump only and Stop, and above them rain, outside temperature and winter mode. Valves and pump are one tap away. All safety checks of the app count here too.
+- The editor of the card can now pick which zones the list or the panel shows.
+- The help explains how to replace old dashboard cards with ours, step by step: what to replace, what to keep and how to do it without losing anything.
+- DE: **Neu: ein Panel für deinen Garten.** Lass die Zone der Karte leer und schalte *Panel mit Gießen* ein. Jede Zone bekommt eine Zeile mit dem letzten Gießen und einem Knopf zum Gießen. Darunter stehen Alles gießen, Nur Pumpe und Stopp, darüber Regen, Außentemperatur und Winterpause. Ventile und Pumpe sind einen Tipp entfernt. Alle Prüfungen der App gelten auch hier.
+- DE: Im Editor der Karte wählst du jetzt aus, welche Zonen Liste oder Panel zeigen.
+- DE: Die Hilfe erklärt Schritt für Schritt, wie du alte Dashboard-Karten durch unsere ersetzt: was du ersetzt, was du behältst und wie dabei nichts verloren geht.
+
 ## 0.7.1
 - The pot on the card shows the plant in its growth stage, if the zone is linked to a planting in Blattwächter 0.11 or newer.
 - The help explains how to put a card on a dashboard. The new card of Blattwächter can show this one as a tab.

@@ -57,16 +57,23 @@ Any valve, switch or button in Home Assistant that waters something. A moisture 
 > **What do you think?** One app above all three guardians, with one “Do now” list for the whole house: so far only an idea. Look at the preview and tell me with one click if you would use it: [stasiak.net](https://www.stasiak.net/#hauswaechter). It would cost a small amount; the three guardians stay free.
 
 ## On your dashboards
-Wasserwächter has its own page, and it also fits into any page of your Home Assistant. Edit a dashboard, add a card, pick **Wasserwächter** and choose a zone. The card shows the plant in its pot, the advice, warnings, last watering, the curve and your extra sensors. You can water and stop right there, with the same safety checks as in the app. Without a zone it lists all zones in short.
+Wasserwächter has its own page, and it also fits into any page of your Home Assistant. Edit a dashboard, add a card, pick **Wasserwächter** and choose a zone. The card shows the plant in its pot, the advice, warnings, last watering, the curve and your extra sensors. You can water and stop right there, with the same safety checks as in the app. Without a zone it lists all zones in short, or shows them as one garden panel.
 
 <p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/cards.webp" width="820" alt="The cards of Blattwächter, Wasserwächter and Luftwächter on a dashboard"></p>
 
 ```yaml
 type: custom:wasserwaechter-card
 zone: Tomatoes      # leave out for the short list
-# zones: [Lawn, Hedge]   title: Garden      (short list only)
+# zones: [Lawn, Hedge]   title: Garden      (several zones)
+# water: true         # several zones as a panel with watering
 # chart: false   readings: false   controls: false   language: de
 ```
+
+**A panel for the garden.** With `water: true` every zone gets one line with its last watering and a Water button. Water everything, Pump only and Stop are below, rain, outside temperature and winter mode above. Each watering can use the pump or the mains.
+
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/garden.webp" width="420" alt="Garden panel with three zones"></p>
+
+**Do you already have a page full of cards?** [How to replace old cards with ours](docs/PANELS.md) shows step by step what to replace, what to keep and how nothing gets lost.
 
 **Three guardians, one card.** The card of [Blattwächter](https://github.com/DanStasiak/blattwaechter) can show plant, water and air as three tabs. If the zone is linked to a planting, the pot shows the plant in its growth stage.
 

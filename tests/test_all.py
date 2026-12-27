@@ -863,3 +863,16 @@ async def test_card_is_offered(hass, entry):
     """Dashboards can load the card."""
     urls = hass.data["frontend_extra_module_url"].urls
     assert any(u.startswith("/wasserwaechter_static/card.js?v=") for u in urls)
+
+
+def test_garden_panel_and_guide():
+    """The panel for several zones is there, and the guide in both languages has the same steps."""
+    root = Path(__file__).parents[1]
+    card = (root / "custom_components" / DOMAIN / "frontend/card.js").read_text()
+    assert "this._c.water ? this._garden()" in card
+    steps = []
+    for name in ("PANELS.md", "PANELS.de.md"):
+        text = (root / "docs" / name).read_text()
+        steps.append(sum(1 for line in text.splitlines() if line[:1].isdigit()))
+        assert "water: true" in text
+    assert steps[0] == steps[1] == 8
