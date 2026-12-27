@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+- Fixed on the iPhone: the empty strip above the bar is gone.
+- DE: Behoben auf dem iPhone: Der leere Streifen über der Leiste ist weg.
+
 ## 0.6.0
 - **One family, one look.** Wasserwächter, Blattwächter and Luftwächter now look and work like one app: the same header, cards, buttons, windows, fonts and status words. Each keeps its own colour: green for plants, blue for water, violet for air.
 - **A bar at the top** takes you from one guardian to the next. It shows only the ones you have installed. The small faces tell you how things stand there, and a dot means: have a look.
