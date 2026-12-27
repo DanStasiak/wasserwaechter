@@ -56,6 +56,13 @@ Any valve, switch or button in Home Assistant that waters something. A moisture 
 
 > **What do you think?** One app above all three guardians, with one “Do now” list for the whole house: so far only an idea. Look at the preview and tell me with one click if you would use it: [stasiak.net](https://www.stasiak.net/#hauswaechter). It would cost a small amount; the three guardians stay free.
 
+## With the other guardians
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/family.webp" width="720" alt="The three guardians side by side"></p>
+
+**One bar for all.** If more than one guardian is installed, the bar at the top takes you from one to the next. The small faces show how things stand there, and an orange or red dot means: have a look. The language you pick there counts for all of them in this browser.
+
+[Blattwächter](https://github.com/DanStasiak/blattwaechter) looks after plants, [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha) after the air. Each works alone.
+
 ## Warnings
 | Warning | When |
 |---|---|

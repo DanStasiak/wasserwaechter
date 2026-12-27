@@ -56,6 +56,13 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 
 > **Was meinst du?** Eine App über allen drei Wächtern, mit einer Liste „Jetzt tun“ fürs ganze Haus: Bisher ist das nur eine Idee. Sieh dir die Vorschau an und sag mir mit einem Klick, ob du sie nutzen würdest: [stasiak.net](https://www.stasiak.net/de.html#hauswaechter). Sie würde einen kleinen Betrag kosten, die drei Wächter bleiben kostenlos.
 
+## Mit den anderen Wächtern
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/family.webp" width="720" alt="Die drei Wächter nebeneinander"></p>
+
+**Eine Leiste für alle.** Ist mehr als ein Wächter installiert, bringt dich die Leiste oben von einem zum nächsten. Die kleinen Gesichter zeigen, wie es dort steht, und ein oranger oder roter Punkt heißt: Schau mal nach. Die Sprache, die du dort wählst, gilt für alle in diesem Browser.
+
+[Blattwächter](https://github.com/DanStasiak/blattwaechter) kümmert sich um Pflanzen, [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha) um die Luft. Jeder läuft allein.
+
 ## Warnungen
 | Warnung | Wann |
 |---|---|

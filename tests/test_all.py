@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -778,3 +779,32 @@ async def test_reads_real_history(hass, entry):
     assert [r.state for r in rows][-3:] == ["52", "51", "50"]
     await guard.async_learn()
     assert guard.dry_at("pot") is None  # far too little to learn from
+
+
+def _shared_block(folder: Path) -> str:
+    text = (folder / "panel.js").read_text()
+    return text.split("/* family:start", 1)[1].split("/* family:end */", 1)[0]
+
+
+def test_shared_look():
+    """The bar and the look of the three guardians: the parts it needs are all there."""
+    folder = Path(__file__).parents[1] / "custom_components" / DOMAIN / "frontend"
+    block = _shared_block(folder)
+    for app in ("blattwaechter", "wasserwaechter", "luftwaechter"):
+        assert f"[data-app={app}]" in block
+    for font in ("figtree", "gabarito"):
+        assert (folder / "fonts" / f"{font}-latin.woff2").is_file()
+        assert (folder / "fonts" / f"{font}-OFL.txt").is_file()
+    for mood in ("good", "fair", "poor", "unknown", "neutral"):
+        assert (folder / "mascot" / f"{mood}.svg").is_file()
+
+
+def test_help_buttons_have_a_label():
+    """A help entry that leads somewhere needs a label, or the help does not open."""
+    folder = Path(__file__).parents[1] / "custom_components" / DOMAIN / "frontend"
+    block = (folder / "panel.js").read_text().split("const HOW = [", 1)[1].split("\n];", 1)[0]
+    rows = [row for row in block.split("\n") if row.strip()]
+    assert len(rows) > 10
+    for row in rows:
+        assert row.endswith(']],') or row.endswith('"", ""],'), row[:80]
+        assert not re.search(r'"(zone:\w+|house|add|all|pump|/config[^"]*)"\],$', row), row[:80]

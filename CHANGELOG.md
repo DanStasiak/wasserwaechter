@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0
+- **One family, one look.** Wasserwächter, Blattwächter and Luftwächter now look and work like one app: the same header, cards, buttons, windows, fonts and status words. Each keeps its own colour: green for plants, blue for water, violet for air.
+- **A bar at the top** takes you from one guardian to the next. It shows only the ones you have installed. The small faces tell you how things stand there, and a dot means: have a look.
+- **One language for all.** Choose EN or DE in the bar, and all guardians in this browser follow. Help is always at the right end of the bar.
+- The header shows zones, waterings and litres of today. What you use most is in the header too.
+- **Fixed:** the help did not open for administrators.
+- **Fixed:** the page of a zone without a linked planting did not open.
+- The page now has its own colours. It follows light and dark of Home Assistant, but no longer the colours of a theme.
+- DE: **Eine Familie, ein Aussehen.** Wasserwächter, Blattwächter und Luftwächter sehen jetzt aus wie eine App und bedienen sich auch so: gleicher Kopf, gleiche Karten, Knöpfe, Fenster, Schriften und Worte für den Zustand. Jeder behält seine Farbe: Grün für Pflanzen, Blau für Wasser, Violett für Luft.
+- DE: **Eine Leiste oben** bringt dich von einem Wächter zum nächsten. Sie zeigt nur die, die du installiert hast. Die kleinen Gesichter sagen, wie es dort steht, und ein Punkt heißt: Schau mal nach.
+- DE: **Eine Sprache für alle.** Wähle EN oder DE in der Leiste, und alle Wächter in diesem Browser folgen. Die Hilfe steht immer rechts in der Leiste.
+- DE: Der Kopf zeigt Zonen, Gießvorgänge und Liter von heute. Was du am häufigsten brauchst, steht auch dort.
+- DE: **Behoben:** Die Hilfe öffnete sich bei Administratoren nicht.
+- DE: **Behoben:** Die Seite einer Zone ohne verknüpfte Pflanzung öffnete sich nicht.
+- DE: Die Seite hat jetzt eigene Farben. Sie folgt Hell und Dunkel von Home Assistant, aber nicht mehr den Farben eines Themes.
+
 ## 0.5.1
 - Fixed: the new forecast could still be running while Home Assistant shut down or the integration was reloaded.
 - DE: Behoben: Die neue Vorhersage konnte noch laufen, während Home Assistant herunterfuhr oder die Integration neu geladen wurde.
