@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+- **New: a card for your dashboards.** Edit a dashboard, add a card, pick Wasserwächter and choose the zone. It shows the plant in its pot with your start and stop marks, the advice, warnings, last watering, the curve and your extra sensors. Water and Stop work right there, with the same safety checks as in the app. Without a zone the card lists all of them in short.
+- **New: one set of limits.** If your automation keeps its limits in helpers, choose them in the zone settings under *Values from your automation*. The guardian then uses the same values, and you change them on the page of the zone or on the card. You can also switch the automation on and off there.
+- A zone can now also show lights, switches, fans and updates under *More sensors*, up to 20 in all.
+- DE: **Neu: eine Karte für deine Dashboards.** Bearbeite ein Dashboard, füge eine Karte hinzu, nimm Wasserwächter und wähle die Zone. Sie zeigt die Pflanze im Topf mit deinen Marken für Start und Stopp, den Rat, Warnungen, das letzte Gießen, die Kurve und deine weiteren Sensoren. Gießen und Stoppen gehen gleich dort, mit denselben Prüfungen wie in der App. Ohne Zone zeigt die Karte alle in Kurzform.
+- DE: **Neu: gemeinsame Grenzen.** Hat deine Automation ihre Grenzen in Helfern, wähle sie in den Einstellungen der Zone unter *Werte aus deiner Automation*. Der Wächter nutzt dann dieselben Werte, und du änderst sie auf der Seite der Zone oder auf der Karte. Dort schaltest du die Automation auch ein und aus.
+- DE: Eine Zone zeigt unter *Weitere Sensoren* jetzt auch Lampen, Schalter, Lüfter und Updates, bis zu 20 insgesamt.
+
 ## 0.6.1
 - Fixed on the iPhone: the empty strip above the bar is gone.
 - DE: Behoben auf dem iPhone: Der leere Streifen über der Leiste ist weg.

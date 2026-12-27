@@ -56,6 +56,18 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 
 > **Was meinst du?** Eine App über allen drei Wächtern, mit einer Liste „Jetzt tun“ fürs ganze Haus: Bisher ist das nur eine Idee. Sieh dir die Vorschau an und sag mir mit einem Klick, ob du sie nutzen würdest: [stasiak.net](https://www.stasiak.net/de.html#hauswaechter). Sie würde einen kleinen Betrag kosten, die drei Wächter bleiben kostenlos.
 
+## Auf deinem Dashboard
+Bearbeite ein Dashboard, füge eine Karte hinzu, nimm **Wasserwächter** und wähle eine Zone. Die Karte zeigt die Pflanze im Topf, den Rat, Warnungen, das letzte Gießen, die Kurve und deine weiteren Sensoren. Gießen und Stoppen gehen gleich dort, mit denselben Prüfungen wie in der App. Ohne Zone zeigt sie alle Zonen in Kurzform.
+
+```yaml
+type: custom:wasserwaechter-card
+zone: Tomaten       # weglassen für die Kurzform
+# zones: [Rasen, Hecke]   title: Garten      (nur Kurzform)
+# chart: false   readings: false   controls: false   language: de
+```
+
+Hat deine Automation ihre Grenzen in Helfern? Wähle sie in den Einstellungen der Zone unter *Werte aus deiner Automation*. Automation, App und Karte nutzen dann dieselben Werte. Zum Gießen braucht es einen Administrator, für die anderen Werte gelten die Rechte von Home Assistant.
+
 ## Mit den anderen Wächtern
 <p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/family.webp" width="720" alt="Die drei Wächter nebeneinander"></p>
 

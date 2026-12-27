@@ -148,6 +148,9 @@ const T = {
   safeOpen: ["It closes by itself after this time, at the latest after {a} min. A fault or an empty tank ends it at once.", "Es schließt danach von selbst, spätestens nach {a} min. Eine Störung oder ein leerer Tank beendet es sofort."], safePress: ["Between two portions I wait {a} min and look at the probe again.", "Zwischen zwei Portionen warte ich {a} min und schaue wieder auf den Fühler."],
   upReady: ["Wasserwächter {a} is ready.", "Wasserwächter {a} ist da."], upNew: ["What is new", "Was ist neu"], upNow: ["Update now", "Jetzt aktualisieren"], upBusy: ["Updating …", "Aktualisiere …"], upFail: ["The update did not work. Try it under Settings, Updates.", "Das Update hat nicht geklappt. Versuche es unter Einstellungen, Updates."], upRestart: ["Wasserwächter {a} is installed. Restart Home Assistant to use it.", "Wasserwächter {a} ist installiert. Starte Home Assistant neu, um sie zu nutzen."], upDo: ["Restart Home Assistant", "Home Assistant neu starten"], upSure: ["Tap again: restart Home Assistant", "Noch einmal tippen: Home Assistant neu starten"],
   lost: ["No connection. The page shows the last known state.", "Keine Verbindung. Die Seite zeigt den letzten bekannten Stand."], own: FAM.TX.own, menu: ["Menu", "Menü"],
+  ctl: ["Automation settings", "Einstellungen der Automation"], ctlP: ["These values belong to your automation. I use the same ones.", "Diese Werte gehören deiner Automation. Ich nutze dieselben."], less: ["Less", "Weniger"], moreV: ["More", "Mehr"], auto: ["Waters by itself", "Gießt von selbst"], on: ["on", "an"], off: ["off", "aus"], openApp: ["Open Wasserwächter", "Wasserwächter öffnen"], lampOff: ["Light off, the plants sleep", "Licht aus, die Pflanzen schlafen"],
+  c_gone: ["Wasserwächter does not answer right now.", "Wasserwächter antwortet gerade nicht."], c_zone: ["There is no zone called {a}.", "Es gibt keine Zone namens {a}."], needs: ["Needs water in about", "Braucht Wasser in etwa"],
+  s_follow: ["Values from your automation", "Werte aus deiner Automation"], h_follow: ["If your automation keeps its limits in helpers, pick them here. I then use the same values, and you can change them on the page of the zone.", "Hat deine Automation ihre Grenzen in Helfern, wähle sie hier. Dann nutze ich dieselben Werte, und du kannst sie auf der Seite der Zone ändern."], f_auto: ["Automation that waters here", "Automation, die hier gießt"], h_auto: ["To switch it on and off on the page of the zone.", "Zum Ein- und Ausschalten auf der Seite der Zone."],
   s_zone: ["Name and place", "Name und Ort"], s_water: ["What waters it", "Was hier gießt"], s_soil: ["Soil", "Erde"], s_limits: ["Safety limits", "Sicherheitsgrenzen"], s_more: ["More", "Mehr"],
   f_name: ["Name", "Name"], f_kind: ["Kind", "Art"], k_pot: ["Pot (indoors or covered)", "Topf (drinnen oder überdacht)"], k_garden: ["Garden (gets rain)", "Garten (bekommt Regen)"],
   f_outlet: ["Valve, switch or button", "Ventil, Schalter oder Taster"], h_outlet: ["A valve or switch stays open for minutes. A button gives one fixed portion per press.", "Ein Ventil oder Schalter bleibt minutenlang offen. Ein Taster gibt je Druck eine feste Portion."],
@@ -223,15 +226,18 @@ const FIELDS = {
   water: ["outlet", "pump", "pump_power", "pump_min_w", "tank", "tank_min", "faults"],
   soil: ["moisture", "start", "stop", "dry_hours", "min_rise", "moisture2", "wet2", "extras"],
   limits: ["minutes", "longest", "pause", "max_run", "max_day", "dry_back", "max_days"],
+  follow: ["auto", "start_from", "stop_from", "pause_from", "max_run_from", "max_day_from", "dry_back_from"],
   more: ["flow", "light", "latest", "planting", "ai"],
 };
 const ENT = {
   outlet: [["button", "input_button", "switch", "valve", "input_boolean"]], pump: [["switch", "input_boolean"]], pump_power: [["sensor"], ["power"]], tank: [["sensor", "binary_sensor", "input_number"]], faults: [["binary_sensor"]],
-  moisture: [["sensor", "input_number"], ["moisture", "humidity"]], moisture2: [["sensor", "input_number"], ["moisture", "humidity"]], light: [["light", "switch", "binary_sensor", "input_boolean"]], rain: [["binary_sensor", "sensor"]], weather: [["weather"]], outside: [["sensor", "input_number"], ["temperature"]], extras: [["sensor", "binary_sensor"], ["temperature", "conductivity", "illuminance", "humidity"]],
+  moisture: [["sensor", "input_number"], ["moisture", "humidity"]], moisture2: [["sensor", "input_number"], ["moisture", "humidity"]], light: [["light", "switch", "binary_sensor", "input_boolean"]], rain: [["binary_sensor", "sensor"]], weather: [["weather"]], outside: [["sensor", "input_number"], ["temperature"]], auto: [["automation", "input_boolean", "switch"]], ...Object.fromEntries(["start", "stop", "pause", "max_run", "max_day", "dry_back"].map((k) => [k + "_from", [["input_number", "number", "sensor"]]])), extras: [["sensor", "binary_sensor", "light", "switch", "fan", "update", "input_number"], ["temperature", "conductivity", "illuminance", "humidity"]],
 };
 const UNIT = { start: "%", stop: "%", wet2: "%", min_rise: "%", minutes: "min", longest: "min", pause: "min", dry_hours: "h", max_days: "d", pump_min_w: "W", rain_mm: "mm", flow: "L", dry_back: "h", rain_hold: "h", frost: "°C", between: "min", pump_minutes: "min", pump_longest: "min" };
 const RANGE = { start: [1, 99], stop: [1, 99], wet2: [1, 99], min_rise: [0, 50], minutes: [0.5, 240], longest: [1, 240], pause: [10, 1440], dry_hours: [1, 240], max_days: [0, 365], pump_min_w: [0, 5000], tank_min: [0, 100000], max_run: [1, 20], max_day: [1, 100], flow: [0, 1000], rain_mm: [0.1, 100], dry_back: [0, 240], rain_hold: [0, 240], frost: [-20, 15], between: [0, 120], pump_minutes: [1, 240], pump_longest: [1, 240] };
-const DEF = { name: "", kind: "pot", outlet: "", pump: "", pump_power: "", pump_min_w: 5, moisture: "", moisture2: "", tank: "", tank_min: 10, faults: [], light: "", start: null, stop: null, wet2: null, pause: 15, max_run: 6, max_day: 8, minutes: 10, longest: 30, latest: "", dry_hours: 6, max_days: 0, min_rise: 3, flow: 0, planting: "", ai: true, dry_back: 0, extras: [] };
+const DEF = { name: "", kind: "pot", outlet: "", pump: "", pump_power: "", pump_min_w: 5, moisture: "", moisture2: "", tank: "", tank_min: 10, faults: [], light: "", start: null, stop: null, wet2: null, pause: 15, max_run: 6, max_day: 8, minutes: 10, longest: 30, latest: "", dry_hours: 6, max_days: 0, min_rise: 3, flow: 0, planting: "", ai: true, dry_back: 0, extras: [], auto: "", start_from: "", stop_from: "", pause_from: "", max_run_from: "", max_day_from: "", dry_back_from: "" };
+/* Limits that may live in a helper of your automation */
+const FOLLOW = ["start", "stop", "pause", "max_run", "max_day", "dry_back"];
 const HOUSE = new Set(["rain", "weather", "outside"]), LISTS = new Set(["faults", "extras"]), CHECKS = new Set(["ai", "rain_both", "winter"]);
 
 const CSS = `:host{--wat:var(--main);--card:var(--surface)}
@@ -257,6 +263,8 @@ details{border-top:1px solid var(--line)}summary{padding:12px 0;font-weight:700;
 .cb{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.cb input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--act)}.msg{color:var(--poort);font-weight:700;flex-basis:100%}.msg.ok{color:var(--goodt)}.why{border-radius:14px;padding:12px 16px;background:var(--tint);margin-bottom:12px}.why ul{margin:4px 0 0;padding-left:20px}.why.hard{box-shadow:inset 5px 0 0 var(--poor)}.why.soft{box-shadow:inset 5px 0 0 var(--fair)}
 .faces{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:13.1px;margin:4px 0 12px}.faces img{height:64px;display:block;margin:0 auto 4px}.links{display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:12px}.press .only-open,.open .only-press{display:none}
 .emptyb{text-align:center;padding:34px 20px}.emptyb img{height:150px}.emptyb p{max-width:52ch;margin:10px auto 18px}
+.cr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);min-height:56px}.cl{flex:1;min-width:0;text-align:left;border:0;background:none;padding:0}.cs{display:flex;align-items:center;gap:6px}.cv{border:0;background:none;padding:0;min-width:74px;min-height:40px;text-align:center;font:700 19px var(--display);font-variant-numeric:tabular-nums}.cv small{font:500 13.6px var(--body);color:var(--muted)}.cr .btn.icon{font-size:20px}
+.sw{border:0;width:52px;height:30px;border-radius:15px;background:var(--unk);padding:3px;flex:none}.sw i{display:block;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}.sw[aria-checked=true]{background:var(--act)}.sw[aria-checked=true] i{transform:translateX(22px)}
 @media(prefers-reduced-motion:no-preference){.run::before{animation:dr 1.2s infinite}}.run::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50% 50% 50% 0;transform:rotate(135deg);background:currentColor;margin-right:8px}@keyframes dr{50%{opacity:.25}}`;
 
 class WasserwaechterPanel extends HTMLElement {
@@ -400,9 +408,24 @@ class WasserwaechterPanel extends HTMLElement {
     }).join("");
     return `<ul class="log">${html}</ul>${all.length > this._shown ? `<button class="btn" style="margin-top:10px" data-a="more">${esc(this.t("more"))}</button>` : ""}`;
   }
-  _zonePage(z) {
-    const c = z.cfg, w = this._s.can_write, run = this._runText(z), ai = this._ai[z.id];
-    const val = (e, l, v, x = "") => (e ? `<button class="val" data-a="info" data-id="${esc(e)}">` : `<div class="val">`) + `<small>${esc(l)}</small><b>${v}</b><i>${esc(x)}</i>` + (e ? "</button>" : "</div>");
+  /* The values of the automation behind this zone, changed with the rights of the person who looks. */
+  _ctl(z) {
+    const c = z.cfg, S = this._hass.states, rows = [], b = (a, id, t, x) => `<button class="btn icon" data-a="${a}" data-id="${esc(id)}" aria-label="${esc(t)}">${x}</button>`;
+    if (c.auto && S[c.auto]) { const on = S[c.auto].state === "on"; rows.push(`<div class="cr"><button class="cl" data-a="info" data-id="${esc(c.auto)}">${esc(this.t("auto"))}</button><button class="sw" role="switch" aria-checked="${on}" aria-label="${esc(this.t("auto"))}" data-a="flip" data-id="${esc(c.auto)}"><i></i></button></div>`); }
+    for (const k of FOLLOW) {
+      const id = c[k + "_from"], s = id && S[id]; if (!s) continue; const l = this.t("f_" + k), v = `<button class="cv" data-a="info" data-id="${esc(id)}">${Number.isNaN(parseFloat(s.state)) ? "–" : this.n(parseFloat(s.state))}<small>${esc(UNIT[k] ? " " + UNIT[k] : "")}</small></button>`;
+      rows.push(`<div class="cr"><span class="cl">${esc(l)}</span>${/^(input_)?number\./.test(id) ? `<span class="cs">${b("dec", id, `${this.t("less")}: ${l}`, "−")}${v}${b("inc", id, `${this.t("moreV")}: ${l}`, "+")}</span>` : v}</div>`);
+    }
+    return rows.join("");
+  }
+  async _step(id, up) {
+    const s = this._hass.states[id], a = s?.attributes || {}, step = Number(a.step) || 1, now = this._pend?.[id] ?? parseFloat(s?.state); if (Number.isNaN(now)) return;
+    const v = Math.min(a.max ?? 1e9, Math.max(a.min ?? 0, Math.round((now + (up ? step : -step)) / step) * step)); (this._pend ||= {})[id] = v;
+    const el = [...this.shadowRoot.querySelectorAll(".cv")].find((x) => x.dataset.id === id); if (el) el.firstChild.textContent = this.n(v);
+    clearTimeout(this._pt?.[id]); (this._pt ||= {})[id] = setTimeout(async () => { try { await this._hass.callService(id.split(".")[0], "set_value", { entity_id: id, value: Number(v.toFixed(4)) }); } catch (x) { this._flash(true, this._err(x)); } setTimeout(() => { delete this._pend[id]; this._render(); }, 700); }, 500);
+  }
+  _vals(z, only) {
+    const c = z.cfg, val = (e, l, v, x = "") => (e ? `<button class="val" data-a="info" data-id="${esc(e)}">` : `<div class="val">`) + `<small>${esc(l)}</small><b>${v}</b><i>${esc(x)}</i>` + (e ? "</button>" : "</div>");
     const vals = [];
     if (c.moisture) vals.push(val(c.moisture, this.t("moisture"), `${this.n(z.moisture, 0)} %`));
     if (c.moisture2) vals.push(val(c.moisture2, this.t("moisture2"), `${this.n(z.moisture2, 0)} %`));
@@ -410,12 +433,17 @@ class WasserwaechterPanel extends HTMLElement {
     if (c.pump_power) vals.push(val(c.pump_power, this.t("power"), `${this.n(z.power, 0)} W`));
     vals.push(val("", this.t("todayN"), z.today + " ×", this.t("of", c.max_day))); if (c.flow) vals.push(val("", this.t("litres"), this.n(z.litres_today, 2) + " L"));
     for (const [k, d] of [["days7", z.week], ["days30", z.month]]) vals.push(val("", this.t(k), (z.press ? d.presses : d.count) + " ×", d.litres ? `${this.n(d.litres)} L` : d.minutes ? `${this.n(d.minutes, 0)} min` : ""));
+    if (only) vals.length = 0;
     for (const e of c.extras) { const x = this._hass.states[e]; vals.push(val(e, x?.attributes.friendly_name || e, esc(x ? (this._hass.formatEntityState ? this._hass.formatEntityState(x) : x.state) : "–"))); }
+    return vals.join("");
+  }
+  _zonePage(z) {
+    const c = z.cfg, w = this._s.can_write, run = this._runText(z), ai = this._ai[z.id], ctl = this._ctl(z);
     const lim = [c.start && [this.t("start"), `${this.n(c.start)} %`], c.stop && [this.t("stopAt"), `${this.n(c.stop)} %`], ...(z.press ? [[this.t("f_max_run"), c.max_run]] : [[this.t("f_minutes"), `${this.n(c.minutes)} min`], [this.t("f_longest"), `${this.n(c.longest)} min`]]), [this.t("f_max_day"), c.max_day], [this.t("f_pause"), `${this.n(c.pause)} min`], c.dry_back && [this.t("f_dry_back"), `${this.n(c.dry_back)} h`], c.latest && [this.t("f_latest"), c.latest]].filter(Boolean);
     const zacts = `${w && c.outlet && !run ? `<button class="btn go" data-a="water" data-id="${esc(z.id)}">${esc(this.t("waterDots"))}</button>` : ""}${w && this._s.ai && c.ai ? `<button class="btn" data-a="ai" data-id="${esc(z.id)}" ${ai?.busy ? "disabled" : ""}>${esc(this.t(ai?.busy ? "aiBusy" : "askAi"))}</button>` : ""}${w ? `<button class="btn" data-a="edit" data-id="${esc(z.id)}">${esc(this.t("settings"))}</button>` : ""} `;
     return this._head(z.level, c.name, run || this._advice(z), zacts) + `<div class="cols">${z.warnings.length ? `<section class="card wide"><h2>${esc(this.t("donow"))}</h2>${this._warns([z])}</section>` : ""}${z.rest ? `<section class="card wide"><h2>${esc(this.t("restT"))}</h2><p>${esc(this.t("restP"))}</p><p style="margin:0">${esc(this.t("restN"))}</p>${w ? `<p style="margin:10px 0 0"><button class="btn" data-a="edit" data-id="${esc(z.id)}">${esc(this.t("settings"))}</button></p>` : ""}</section>` : ""}${ai && !ai.busy ? `<section class="card wide" aria-live="polite"><h2>${esc(this.t("askAi"))}</h2>${ai.fail ? `<p>${esc(ai.fail)}</p>` : `<p>${esc(ai.text)}</p>${ai.tip ? `<p><b>${esc(this.t("aiTip"))}:</b> ${esc(ai.tip)}</p>` : ""}<p class="muted sm" style="margin:0">${esc(this.t("aiBy"))}</p>`}</section>` : ""}
       ${c.moisture ? `<section class="card wide"><div class="ch"><h2>${esc(this.t("chart"))}</h2><div class="seg">${["48", "14"].map((r) => `<button data-a="range" data-id="${r}" aria-pressed="${r === this._range}">${esc(this.t(r === "48" ? "h48" : "d14"))}</button>`).join("")}</div></div><div id="ch" style="min-height:220px"></div><p class="sm muted tip" id="tip" style="margin:6px 0 0">${esc(this.t("drops"))}</p></section>` : ""}
-      <section class="card"><h2>${esc(this.t("readings"))}</h2><div class="vals">${vals.join("")}</div></section><section class="card"><h2>${esc(this.t("limits"))}</h2><dl>${lim.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>${this._line(c.planting) && this._line(c.planting) !== c.start ? `<p class="sm muted" style="margin:10px 0 0">${esc(this.t("lineDiff", this.n(this._line(c.planting))))}</p>` : ""}</section>
+      <section class="card"><h2>${esc(this.t("readings"))}</h2><div class="vals">${this._vals(z)}</div></section>${ctl ? `<section class="card"><h2>${esc(this.t("ctl"))}</h2><p class="sm muted">${esc(this.t("ctlP"))}</p>${ctl}</section>` : ""}<section class="card"><h2>${esc(this.t("limits"))}</h2><dl>${lim.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>${this._line(c.planting) && this._line(c.planting) !== c.start ? `<p class="sm muted" style="margin:10px 0 0">${esc(this.t("lineDiff", this.n(this._line(c.planting))))}</p>` : ""}</section>
       <section class="card wide"><h2>${esc(this.t("log"))}</h2>${this._logList(this._log.filter((r) => r.zone === z.id))}</section></div>`;
   }
 
@@ -467,6 +495,7 @@ class WasserwaechterPanel extends HTMLElement {
     return all.sort((a, b) => fit(b) - fit(a) || a.entity_id.localeCompare(b.entity_id)).slice(0, 1500).map((s) => `<option value="${esc(s.entity_id)}">${esc(s.attributes.friendly_name || "")}</option>`).join("");
   }
   _field(k, v, cls = "") {
+    if (k.endsWith("_from")) return `<label class="fl full"><span>${esc(this.t("f_" + k.slice(0, -5)))}</span>${this._ent(k, v)}<span class="now" style="margin:0">${this._reading(v)}</span></label>`;
     const help = T["h_" + k] ? `<small>${esc(this.t("h_" + k))}</small>` : "", lab = (l = this.t("f_" + k)) => `<span>${esc(l)}</span>`;
     if (k === "kind") return `<label class="fl">${lab()}<select class="in" name="kind">${["pot", "garden"].map((o) => `<option value="${o}" ${o === v ? "selected" : ""}>${esc(this.t("k_" + o))}</option>`).join("")}</select></label>`;
     if (CHECKS.has(k)) return `<label class="cb fl full"><input type="checkbox" name="${k}" ${v ? "checked" : ""}><span style="font-weight:400;margin:0">${esc(this.t("f_" + k))}</span></label>`;
@@ -491,7 +520,7 @@ class WasserwaechterPanel extends HTMLElement {
   _zoneForm(id, sec) {
     const c = { ...DEF, ...(id ? this._zone(id).cfg : {}) }, only = { minutes: "only-open", longest: "only-open", max_run: "only-press" }; this._edit = id; this._sure2 = false;
     const lists = Object.keys(ENT).filter((k) => !HOUSE.has(k)).map((k) => `<datalist id="l-${k}">${this._choices(k)}</datalist>`).join("");
-    const body = Object.entries(FIELDS).map(([s, ks], i) => `<details data-s="${s}" ${(sec ? s === sec : id ? i < 1 : i < 3) ? "open" : ""}><summary>${esc(this.t("s_" + s))}</summary><div class="fg">${ks.map((k) => this._field(k, c[k], only[k])).join("")}</div></details>`).join("");
+    const body = Object.entries(FIELDS).map(([s, ks], i) => `<details data-s="${s}" ${(sec ? s === sec : id ? i < 1 : i < 3) ? "open" : ""}><summary>${esc(this.t("s_" + s))}</summary>${s === "follow" ? `<p class="sm muted">${esc(this.t("h_follow"))}</p>` : ""}<div class="fg">${ks.map((k) => this._field(k, c[k], only[k])).join("")}</div></details>`).join("");
     this._dlg(this.t(id ? "editZoneT" : "addZoneT"), body + lists, `${id ? `<button type="button" class="btn left" data-a="del">${esc(this.t("del"))}</button>` : ""}<button type="button" class="btn" data-a="close">${esc(this.t("cancel"))}</button><button class="btn go">${esc(this.t("save"))}</button>`, "zone");
     this._press(); this._lineHint(); if (sec) this._d.querySelector(`[data-s="${sec}"]`)?.scrollIntoView({ block: "start" }); else if (!id) this._d.querySelector("[name=name]").focus();
   }
@@ -557,6 +586,8 @@ class WasserwaechterPanel extends HTMLElement {
       case "seen": this._lpSeen = JSON.stringify(this._s.last_program); this._render(); break;
       case "winter": try { await this._ws("save_settings", { data: { ...this._s.settings, winter: !!id } }); } catch (x) { this._flash(true, this._err(x)); } break;
       case "range": this._range = id; this._render(); break;
+      case "dec": case "inc": this._step(id, b.dataset.a === "inc"); break;
+      case "flip": b.setAttribute("aria-checked", String(this._hass.states[id]?.state !== "on")); try { await this._hass.callService(id.split(".")[0], this._hass.states[id]?.state === "on" ? "turn_off" : "turn_on", { entity_id: id }); } catch (x) { this._flash(true, this._err(x)); } break;
       case "info": this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: id } })); break;
       case "stop": this._halting = true; this._render(); try { const r = await this._ws("stop"); this._halting = false; this._flash(r.left.length > 0, r.left.length ? this.t("left", r.left.join(", ")) : `${this.t("allClosed")} ${this.t("stopnote")}`); } catch (x) { this._halting = false; this._flash(true, this._err(x)); } break;
       case "del": if (!this._sure2) { this._sure2 = true; b.textContent = this.t("delSure"); break; } try { await this._ws("delete_zone", { zone: this._edit }); this._d.close(); this._open(""); } catch (x) { this._say(this._err(x)); } break;
@@ -573,7 +604,7 @@ class WasserwaechterPanel extends HTMLElement {
     if (f.name === "planting" || f.name === "start") this._lineHint();
     if (this._d.querySelector("[data-form=all]") && f.type === "checkbox") { this._allCheck(); return; }
     if (f.list && !LISTS.has(f.name)) { const n = f.parentNode.querySelector(".now"); if (n) n.innerHTML = this._hass.states[f.value] ? this._reading(f.value) : ""; }
-    if (LISTS.has(f.name)) { const all = [...this._d.querySelectorAll(`[name=${f.name}]`)]; if (f.value && f === all[all.length - 1] && all.length < 10) f.insertAdjacentHTML("afterend", this._ent(f.name, "")); }
+    if (LISTS.has(f.name)) { const all = [...this._d.querySelectorAll(`[name=${f.name}]`)]; if (f.value && f === all[all.length - 1] && all.length < (f.name === "extras" ? 20 : 10)) f.insertAdjacentHTML("afterend", this._ent(f.name, "")); }
     if (f.name === "sure") this._d.querySelector(".btn.go").disabled = !f.checked;
   }
   async _changed(e) {
@@ -602,4 +633,5 @@ class WasserwaechterPanel extends HTMLElement {
   }
 }
 const CSS_escape = (s) => String(s).replace(/["\\]/g, "\\$&");
-customElements.define("wasserwaechter-panel", WasserwaechterPanel);
+if (!customElements.get("wasserwaechter-panel")) customElements.define("wasserwaechter-panel", WasserwaechterPanel);
+export { WasserwaechterPanel, FAM, esc };

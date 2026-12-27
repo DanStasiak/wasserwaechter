@@ -8,10 +8,20 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from . import ai
-from .const import DOMAIN, VERSION
+from .const import DOMAIN, FOLLOW, VERSION
 
-_LINKS = ("outlet", "pump", "pump_power", "moisture", "moisture2", "tank", "light")
-_PRIVATE = {"name", "planting", "created", "faults", "extras", *_LINKS}
+_LINKS = (
+    "outlet",
+    "pump",
+    "pump_power",
+    "moisture",
+    "moisture2",
+    "tank",
+    "light",
+    "auto",
+)
+_FROM = tuple(f"{k}_from" for k in FOLLOW)
+_PRIVATE = {"name", "planting", "created", "faults", "extras", *_LINKS, *_FROM}
 
 
 async def async_get_config_entry_diagnostics(
@@ -41,6 +51,7 @@ async def async_get_config_entry_diagnostics(
             {
                 "limits": {k: v for k, v in zone.items() if k not in _PRIVATE},
                 "linked": {k: link(zone[k]) for k in _LINKS if zone[k]},
+                "follows": [k for k in FOLLOW if zone[f"{k}_from"]],
                 "faults": len(zone["faults"]),
                 "warnings": guard.warnings.get(key, []),
                 "blockers": guard.blockers(key),

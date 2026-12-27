@@ -34,6 +34,7 @@ from .const import (
     EVENT_WARNING,
     EVENT_WATERED,
     FAIR,
+    FOLLOW,
     GOOD,
     HOSE,
     LOG_DAYS,
@@ -183,6 +184,7 @@ class Guard:
     async def async_start(self) -> None:
         """Begin to watch."""
         for key, zone in self.zones.items():
+            self._take_limits(key, zone)
             self._catch_up(key, zone)
         for row in self.log:
             if row["zone"] == HOSE and row["end"] is None:
@@ -292,6 +294,7 @@ class Guard:
         if old and old["planting"] != zone["planting"]:
             self.rest.pop(key, None)
         self.zones[key] = zone
+        self._take_limits(key, zone)
         self._below.pop(key, None)
         if old and (old["moisture"], old["stop"]) != (zone["moisture"], zone["stop"]):
             self._wet.pop(key, None)
@@ -381,6 +384,8 @@ class Guard:
         if len(outlets) != len(set(outlets)):
             raise WaterError("outlet_used")
         self.zones, self.settings = together, settings
+        for key, zone in together.items():
+            self._take_limits(key, zone)
         self._note_winter()
         known = {r["id"] for r in self.log}
         new = [
@@ -446,6 +451,8 @@ class Guard:
                     "light",
                 )
             )
+            watched.update(zone[f"{k}_from"] for k in FOLLOW)
+            watched.add(zone["auto"])
             watched.update(zone["faults"])
             watched.update(zone["extras"])
         watched.discard("")
@@ -461,7 +468,7 @@ class Guard:
             event.data["old_state"],
             event.data["new_state"],
         )
-        log = False
+        log = moved = False
         for key, zone in self.zones.items():
             if entity_id == zone["outlet"] and new is not None:
                 by = "manual" if key in self.runs else "other"
@@ -479,10 +486,34 @@ class Guard:
                     log = True
             if entity_id == zone["moisture"]:
                 self._peak(key, self.moisture(zone))
+            moved |= self._take_limits(key, zone)
         self.check()
-        if log:
+        if log or moved:
             self.save()
         self.tell(log)
+
+    def _take_limits(self, key: str, zone: dict[str, Any]) -> bool:
+        """Read the limits that live in helpers. Tells whether one changed."""
+        new = {}
+        for name, (low, high) in FOLLOW.items():
+            state = self.hass.states.get(zone[f"{name}_from"] or "x.x")
+            if (value := number(state)) is not None:
+                value = min(max(value, low), high)
+                new[name] = int(value) if name.startswith("max_") else value
+        start, stop = new.get("start", zone["start"]), new.get("stop", zone["stop"])
+        if start and stop and start >= stop:
+            # Someone is moving both. Keep the last pair that makes sense.
+            new.pop("start", None)
+            new.pop("stop", None)
+        if all(zone[k] == v for k, v in new.items()):
+            return False
+        if new.get("stop", zone["stop"]) != zone["stop"]:
+            self._wet.pop(key, None)
+        if new.get("start", zone["start"]) != zone["start"]:
+            self._below.pop(key, None)
+            self._dry_at.pop(key, None)
+        zone.update(new)
+        return True
 
     def _maybe_press(
         self, key: str, zone: dict[str, Any], old: State | None, new: State, by: str

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "wasserwaechter"
-VERSION = "0.6.1"
+VERSION = "0.7.0"
 STORAGE_VERSION = 1
 CONF_ADMIN_ONLY = "admin_only"
 URL_STATIC = "/wasserwaechter_static"
@@ -45,6 +45,16 @@ AFTER_HARVEST = {
 # For the whole house
 NOTICES = {"frost_soon": FAIR, "spring": FAIR}
 WINTER_DAYS = 45
+
+# Limits that can follow a helper, so that an automation and the guardian share them.
+FOLLOW = {
+    "start": (1, 99),
+    "stop": (1, 99),
+    "pause": (10, 1440),
+    "max_run": (1, 20),
+    "max_day": (1, 100),
+    "dry_back": (0, 240),
+}
 
 PRESS_DOMAINS = ("button", "input_button")
 HOSE = "hose"

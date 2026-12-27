@@ -808,3 +808,58 @@ def test_help_buttons_have_a_label():
     for row in rows:
         assert row.endswith(']],') or row.endswith('"", ""],'), row[:80]
         assert not re.search(r'"(zone:\w+|house|add|all|pump|/config[^"]*)"\],$', row), row[:80]
+
+
+async def test_limits_follow_helpers(hass, entry):
+    """An automation and the guardian share their limits."""
+    guard = hass.data[DOMAIN]
+    pot = {k: v for k, v in guard.zones["pot"].items() if k != "created"}
+    hass.states.async_set("input_number.low", "20")
+    hass.states.async_set("input_number.high", "65")
+    hass.states.async_set("input_number.pause", "5")
+    hass.states.async_set("input_number.day", "7.0")
+    hass.states.async_set("automation.pot", "on")
+    guard.save_zone(
+        "pot",
+        {
+            **pot,
+            "start_from": "input_number.low",
+            "stop_from": "input_number.high",
+            "pause_from": "input_number.pause",
+            "max_day_from": "input_number.day",
+            "auto": "automation.pot",
+            "extras": ["light.lamp", "update.device"],
+        },
+    )
+    zone = guard.zones["pot"]
+    # 5 minutes are too short for the probe, so it stays at the least allowed value
+    assert (zone["start"], zone["stop"], zone["pause"], zone["max_day"]) == (20, 65, 10, 7)
+    assert isinstance(zone["max_day"], int)
+    hass.states.async_set("input_number.low", "45")
+    await hass.async_block_till_done()
+    assert zone["start"] == 45
+    assert hass.states.get("binary_sensor.pot_attention").attributes["start"] == 45
+    # Nonsense and silence change nothing
+    for value in ("70", "unavailable"):
+        hass.states.async_set("input_number.low", value)
+        await hass.async_block_till_done()
+        assert (zone["start"], zone["stop"]) == (45, 65)
+    # What was saved can be read again
+    await guard.async_flush()
+    again = type(guard)(hass)
+    await again.async_load()
+    assert again.zones["pot"]["start"] == 45 and again.zones["pot"]["auto"] == "automation.pot"
+    with pytest.raises(WaterError):
+        guard.save_zone("pot", {**pot, "auto": "sensor.pot"})
+    from custom_components.wasserwaechter.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    text = json.dumps(await async_get_config_entry_diagnostics(hass, entry), default=str)
+    assert "input_number.low" not in text and '"follows": ["start", "stop"' in text
+
+
+async def test_card_is_offered(hass, entry):
+    """Dashboards can load the card."""
+    urls = hass.data["frontend_extra_module_url"].urls
+    assert any(u.startswith("/wasserwaechter_static/card.js?v=") for u in urls)

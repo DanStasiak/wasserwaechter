@@ -8,7 +8,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.helpers import config_validation as cv
 
-from .const import OPEN_DOMAINS, PRESS_DOMAINS
+from .const import FOLLOW, OPEN_DOMAINS, PRESS_DOMAINS
 
 RE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
@@ -90,7 +90,14 @@ ZONE = vol.Schema(
         vol.Optional("dry_back", default=0): _number(0, 240),
         # More sensors to show, for example soil temperature or conductivity
         vol.Optional("extras", default=list): vol.All(
-            [_entity(*_SENSOR, "binary_sensor")], vol.Length(max=10)
+            [_entity(*_SENSOR, "binary_sensor", "light", "switch", "fan", "update")],
+            vol.Length(max=20),
+        ),
+        # Helpers that hold a limit, for example the start value of an automation
+        **{vol.Optional(f"{k}_from", default=""): _entity(*_SENSOR) for k in FOLLOW},
+        # The automation that waters here, to switch it on and off
+        vol.Optional("auto", default=""): _entity(
+            "automation", "input_boolean", "switch"
         ),
     }
 )

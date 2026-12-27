@@ -56,6 +56,18 @@ Any valve, switch or button in Home Assistant that waters something. A moisture 
 
 > **What do you think?** One app above all three guardians, with one “Do now” list for the whole house: so far only an idea. Look at the preview and tell me with one click if you would use it: [stasiak.net](https://www.stasiak.net/#hauswaechter). It would cost a small amount; the three guardians stay free.
 
+## On your dashboard
+Edit a dashboard, add a card, pick **Wasserwächter** and choose a zone. The card shows the plant in its pot, the advice, warnings, last watering, the curve and your extra sensors. You can water and stop right there, with the same safety checks as in the app. Without a zone it lists all zones in short.
+
+```yaml
+type: custom:wasserwaechter-card
+zone: Tomatoes      # leave out for the short list
+# zones: [Lawn, Hedge]   title: Garden      (short list only)
+# chart: false   readings: false   controls: false   language: de
+```
+
+Does your automation keep its limits in helpers? Choose them in the zone settings under *Values from your automation*. Automation, app and card then share one set of values. Watering needs an administrator; the other values follow the rights of Home Assistant.
+
 ## With the other guardians
 <p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/family.webp" width="720" alt="The three guardians side by side"></p>
 
