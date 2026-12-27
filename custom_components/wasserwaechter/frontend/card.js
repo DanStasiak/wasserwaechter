@@ -21,11 +21,11 @@ const load = () => (ready ||= import(PANEL).then(({ WasserwaechterPanel, FAM, es
 @container(max-width:330px){.main{grid-template-columns:88px minmax(0,1fr);gap:12px}.top button.nm{font-size:19px}.top .fbad{display:none}}`;
 
   /* The plant in its pot: the filling is the soil moisture, the marks are start and stop. */
-  function pot(z, n) {
+  function pot(z, n, stage) {
     const top = 80, h = 56, y = (v) => top + h - (v / 100) * h, c = z.cfg, v = z.moisture, wet = z.open || z.run;
     const mk = (x, col) => (x ? `<path d="M22 ${y(x)}h76" stroke="${col}" stroke-width="1.6" stroke-dasharray="4 3"/><text x="118" y="${y(x) + 3}" text-anchor="end" fill="var(--muted)">${n(x, 0)}</text>` : "");
     return `<svg class="pot" viewBox="0 0 120 142" aria-hidden="true"><defs><clipPath id="pc"><path d="M27 80h66l-7 52a5 5 0 0 1-5 4H39a5 5 0 0 1-5-4z"/></clipPath></defs>
-      <g class="sway" fill="none" stroke-linecap="round"><path d="M60 78C60 58 59 40 60 20" stroke="#4E8F2B" stroke-width="3.2"/><g fill="#6DB33F" stroke="#4E8F2B" stroke-width="1"><path d="M60 24c-7-6-7-14 0-21 7 7 7 15 0 21z"/><path d="M60 42C48 42 40 36 37 26c11 0 20 5 23 16zM60 42c12 0 20-6 23-16-11 0-20 5-23 16z"/><path d="M60 62C44 63 34 56 30 45c14-1 26 5 30 17zM60 62c16 1 26-6 30-17-14-1-26 5-30 17z"/></g></g>
+      <g class="sway">${FAM.plant(stage)}</g>
       <path d="M27 80h66l-7 52a5 5 0 0 1-5 4H39a5 5 0 0 1-5-4z" fill="#7A4A33"/><g clip-path="url(#pc)">${v == null ? "" : `<rect x="20" y="${y(v)}" width="80" height="${top + h - y(v) + 4}" fill="var(--wat)" opacity=".85"/>`}</g>
       <rect x="21" y="72" width="78" height="11" rx="4" fill="#B5694A"/>${mk(c.start, "#FFC04D")}${mk(c.stop, "#A9DB62")}${wet ? `<g fill="var(--wat)"><path class="fall" d="M46 30c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/><path class="fall b" d="M60 26c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/><path class="fall c" d="M74 30c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/></g>` : ""}<text class="pc" x="60" y="117" text-anchor="middle">${v == null ? "?" : n(v, 0) + " %"}</text></svg>`;
   }
@@ -51,6 +51,8 @@ const load = () => (ready ||= import(PANEL).then(({ WasserwaechterPanel, FAM, es
       if (key) m.querySelector(key)?.focus({ preventScroll: true });
       if (z?.cfg.moisture && this._c.chart !== false) this._chart(z);
     }
+    /* The growth stage of the linked planting in Blattwächter. */
+    _stage(z) { const k = z.cfg.planting; return (k && Object.values(this._hass.states).find((s) => s.attributes.guardian === "blattwaechter" && s.attributes.planting === k)?.attributes.growth) || "young"; }
     _noteBar() { return this._note ? `<div class="bar ${this._note[0] ? "bad" : ""}" role="status" style="margin:0">${esc(this._note[1])}</div>` : ""; }
     _one(z) {
       const c = z.cfg, run = this._runText(z), r = this._last(z), w = this._s.can_write, flows = z.open || z.run || z.pump_on, f = [], ctl = this._c.controls === false ? "" : this._ctl(z), ex = this._c.readings === false || !c.extras.length ? "" : this._vals(z, true);
@@ -63,7 +65,7 @@ const load = () => (ready ||= import(PANEL).then(({ WasserwaechterPanel, FAM, es
       const chips = [z.light_off && this.t("lampOff"), c.kind === "garden" && this._s.settings.winter && this.t("winterC"), c.kind === "garden" && this._s.raining && this.t("raining")].filter(Boolean);
       return `<div class="top">${this.face(z.level)}<div><button class="nm" data-a="open" data-id="${esc(z.id)}" title="${esc(this.t("openApp"))}">${esc(c.name)}</button><p aria-live="polite">${run ? `<b>${esc(run)}</b>` : esc(this._advice(z))}</p></div>${this._badge(z.level)}</div>
         <div class="in2">${this._noteBar()}${z.warnings.length ? this._warns([z]) : ""}${chips.length ? `<div class="chips" style="margin:0">${chips.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
-        <div class="${c.moisture ? "main" : ""}">${c.moisture ? `<div role="img" aria-label="${esc(this.t("moisture"))}: ${z.moisture == null ? "–" : this.n(z.moisture, 0) + " %"}">${pot(z, (v, d) => this.n(v, d))}</div>` : ""}<dl class="facts">${f.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${b}</dd></div>`).join("")}</dl></div>
+        <div class="${c.moisture ? "main" : ""}">${c.moisture ? `<div role="img" aria-label="${esc(this.t("moisture"))}: ${z.moisture == null ? "–" : this.n(z.moisture, 0) + " %"}">${pot(z, (v, d) => this.n(v, d), this._stage(z))}</div>` : ""}<dl class="facts">${f.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${b}</dd></div>`).join("")}</dl></div>
         <div class="acts">${w && c.outlet && !run ? `<button class="btn go" data-a="water" data-id="${esc(z.id)}">${esc(this.t("waterDots"))}</button>` : ""}${flows && w ? `<button class="btn halt" data-a="stop" ${this._halting ? "disabled" : ""}>■ ${esc(this.t(this._halting ? "stopping" : "stop"))}</button>` : ""}<button class="btn" data-a="open" data-id="${esc(z.id)}">${esc(this.t("openApp"))}</button></div>
         ${c.moisture && this._c.chart !== false ? `<div><div class="ch"><h2>${esc(this.t("chart"))}</h2><div class="seg">${["48", "14"].map((x) => `<button data-a="range" data-id="${x}" aria-pressed="${x === this._range}">${esc(this.t(x === "48" ? "h48" : "d14"))}</button>`).join("")}</div></div><div id="ch" style="min-height:200px"></div><p class="sm muted tip" id="tip" style="margin:6px 0 0">${esc(this.t("drops"))}</p></div>` : ""}
         ${ex ? `<div class="vals">${ex}</div>` : ""}${ctl ? `<div><button class="fold" data-a="fold" aria-expanded="${!!this._fold}">${esc(this.t("ctl"))}<span aria-hidden="true">${this._fold ? "−" : "+"}</span></button>${this._fold ? `<p class="sm muted">${esc(this.t("ctlP"))}</p>${ctl}` : ""}</div>` : ""}</div>`;

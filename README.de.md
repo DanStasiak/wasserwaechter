@@ -56,8 +56,10 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 
 > **Was meinst du?** Eine App über allen drei Wächtern, mit einer Liste „Jetzt tun“ fürs ganze Haus: Bisher ist das nur eine Idee. Sieh dir die Vorschau an und sag mir mit einem Klick, ob du sie nutzen würdest: [stasiak.net](https://www.stasiak.net/de.html#hauswaechter). Sie würde einen kleinen Betrag kosten, die drei Wächter bleiben kostenlos.
 
-## Auf deinem Dashboard
-Bearbeite ein Dashboard, füge eine Karte hinzu, nimm **Wasserwächter** und wähle eine Zone. Die Karte zeigt die Pflanze im Topf, den Rat, Warnungen, das letzte Gießen, die Kurve und deine weiteren Sensoren. Gießen und Stoppen gehen gleich dort, mit denselben Prüfungen wie in der App. Ohne Zone zeigt sie alle Zonen in Kurzform.
+## Auf deinen Dashboards
+Wasserwächter hat seine eigene Seite und passt außerdem auf jede Seite deines Home Assistant. Bearbeite ein Dashboard, füge eine Karte hinzu, nimm **Wasserwächter** und wähle eine Zone. Die Karte zeigt die Pflanze im Topf, den Rat, Warnungen, das letzte Gießen, die Kurve und deine weiteren Sensoren. Gießen und Stoppen gehen gleich dort, mit denselben Prüfungen wie in der App. Ohne Zone zeigt sie alle Zonen in Kurzform.
+
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/cards-de.webp" width="820" alt="Die Karten von Blattwächter, Wasserwächter und Luftwächter auf einem Dashboard"></p>
 
 ```yaml
 type: custom:wasserwaechter-card
@@ -65,6 +67,8 @@ zone: Tomaten       # weglassen für die Kurzform
 # zones: [Rasen, Hecke]   title: Garten      (nur Kurzform)
 # chart: false   readings: false   controls: false   language: de
 ```
+
+**Drei Wächter, eine Karte.** Die Karte von [Blattwächter](https://github.com/DanStasiak/blattwaechter) kann Pflanze, Wasser und Luft als drei Reiter zeigen. Ist die Zone mit einer Pflanzung verbunden, zeigt der Topf die Pflanze in ihrer Wachstumsstufe.
 
 Hat deine Automation ihre Grenzen in Helfern? Wähle sie in den Einstellungen der Zone unter *Werte aus deiner Automation*. Automation, App und Karte nutzen dann dieselben Werte. Zum Gießen braucht es einen Administrator, für die anderen Werte gelten die Rechte von Home Assistant.
 

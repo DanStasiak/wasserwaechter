@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+- The pot on the card shows the plant in its growth stage, if the zone is linked to a planting in Blattwächter 0.11 or newer.
+- The help explains how to put a card on a dashboard. The new card of Blattwächter can show this one as a tab.
+- DE: Der Topf auf der Karte zeigt die Pflanze in ihrer Wachstumsstufe, wenn die Zone mit einer Pflanzung in Blattwächter ab 0.11 verbunden ist.
+- DE: Die Hilfe erklärt, wie du eine Karte auf ein Dashboard legst. Die neue Karte von Blattwächter kann diese hier als Reiter zeigen.
+
 ## 0.7.0
 - **New: a card for your dashboards.** Edit a dashboard, add a card, pick Wasserwächter and choose the zone. It shows the plant in its pot with your start and stop marks, the advice, warnings, last watering, the curve and your extra sensors. Water and Stop work right there, with the same safety checks as in the app. Without a zone the card lists all of them in short.
 - **New: one set of limits.** If your automation keeps its limits in helpers, choose them in the zone settings under *Values from your automation*. The guardian then uses the same values, and you change them on the page of the zone or on the card. You can also switch the automation on and off there.
