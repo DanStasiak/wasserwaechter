@@ -47,14 +47,14 @@ Any valve, switch or button in Home Assistant that waters something. A moisture 
 - **Stop all water:** one button closes every valve and pump.
 - **Frost and winter:** a note when frost comes, and a winter mode for the garden.
 - **AI advice:** if you have set up an AI in Home Assistant, it reads the log and names one next step.
-- **Family:** linked to a planting in [Blattwächter](https://github.com/DanStasiak/blattwaechter), the warnings appear at the plant, dry soil is reported only once, each watering goes into its care log, and after the harvest the zone goes quiet ([how it works](docs/FAMILY.md)). For the air there is [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha).
+- **Family:** linked to a planting in [Blattwächter](https://github.com/DanStasiak/blattwaechter), the warnings appear at the plant, dry soil is reported only once, each watering goes into its care log, and after the harvest the zone goes quiet ([how it works](docs/FAMILY.md)). For the air there is [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha), for the hot tub [Spawächter](https://github.com/DanStasiak/spawaechter).
 - English and German, light and dark, phone and desktop, its own window.
 
 | A zone | Phone, dark, German |
 |---|---|
 | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/zone.webp" width="520" alt="One zone with chart, readings and limits"> | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/phone-dark-de.webp" width="190" alt="Phone"> |
 
-> **What do you think?** One app above all three guardians, with one “Do now” list for the whole house: so far only an idea. Look at the preview and tell me with one click if you would use it: [stasiak.net](https://www.stasiak.net/#hauswaechter). It would cost a small amount; the three guardians stay free.
+> **What do you think?** One app above all guardians, with one “Do now” list for the whole house: so far only an idea. Look at the preview and tell me with one click if you would use it: [stasiak.net](https://www.stasiak.net/#hauswaechter). It would cost a small amount; the guardians stay free.
 
 ## On your dashboards
 Wasserwächter has its own page, and it also fits into any page of your Home Assistant. Edit a dashboard, add a card, pick **Wasserwächter** and choose a zone. The card shows the plant in its pot, the advice, warnings, last watering, the curve and your extra sensors. You can water and stop right there, with the same safety checks as in the app. Without a zone it lists all zones in short, or shows them as one garden panel.
@@ -80,7 +80,7 @@ zone: Tomatoes      # leave out for the short list
 Does your automation keep its limits in helpers? Choose them in the zone settings under *Values from your automation*. Automation, app and card then share one set of values. Watering needs an administrator; the other values follow the rights of Home Assistant.
 
 ## With the other guardians
-<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/family.webp" width="720" alt="The three guardians side by side"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/family.webp" width="720" alt="The guardians side by side"></p>
 
 **One bar for all.** If more than one guardian is installed, the bar at the top takes you from one to the next. The small faces show how things stand there, and an orange or red dot means: have a look. The language you pick there counts for all of them in this browser.
 

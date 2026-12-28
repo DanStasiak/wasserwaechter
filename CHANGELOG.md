@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+- **A fourth guardian:** [Spawächter](https://github.com/DanStasiak/spawaechter) looks after the hot tub. If it is installed, the bar at the top takes you there. The help knows it too.
+- DE: **Ein vierter Wächter:** [Spawächter](https://github.com/DanStasiak/spawaechter) kümmert sich um den Whirlpool. Ist er installiert, bringt dich die Leiste oben zu ihm. Auch die Hilfe kennt ihn.
+
 ## 0.8.1
 - All numbers can be typed with a comma or a point.
 - The title of a form no longer hides behind the camera of the phone.

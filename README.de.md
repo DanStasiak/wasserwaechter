@@ -47,14 +47,14 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 - **Alles Wasser stoppen:** Ein Knopf schließt alle Ventile und Pumpen.
 - **Frost und Winter:** ein Hinweis, wenn Frost kommt, und eine Winterpause für den Garten.
 - **KI-Rat:** Hast du in Home Assistant eine KI eingerichtet, liest sie das Protokoll und nennt einen nächsten Schritt.
-- **Familie:** Mit einer Pflanzung in [Blattwächter](https://github.com/DanStasiak/blattwaechter) verknüpft, stehen die Warnungen an der Pflanze, trockene Erde wird nur einmal gemeldet, jedes Gießen kommt ins Pflegeprotokoll, und nach der Ernte wird die Zone still ([so geht es](docs/FAMILY.md)). Für die Luft gibt es [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha).
+- **Familie:** Mit einer Pflanzung in [Blattwächter](https://github.com/DanStasiak/blattwaechter) verknüpft, stehen die Warnungen an der Pflanze, trockene Erde wird nur einmal gemeldet, jedes Gießen kommt ins Pflegeprotokoll, und nach der Ernte wird die Zone still ([so geht es](docs/FAMILY.md)). Für die Luft gibt es [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha), für den Whirlpool [Spawächter](https://github.com/DanStasiak/spawaechter).
 - Deutsch und Englisch, hell und dunkel, Handy und Schreibtisch, eigenes Fenster.
 
 | Eine Zone | Handy, dunkel |
 |---|---|
 | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/zone.webp" width="520" alt="Eine Zone mit Verlauf, Messwerten und Grenzen"> | <img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/phone-dark-de.webp" width="190" alt="Handy"> |
 
-> **Was meinst du?** Eine App über allen drei Wächtern, mit einer Liste „Jetzt tun“ fürs ganze Haus: Bisher ist das nur eine Idee. Sieh dir die Vorschau an und sag mir mit einem Klick, ob du sie nutzen würdest: [stasiak.net](https://www.stasiak.net/de.html#hauswaechter). Sie würde einen kleinen Betrag kosten, die drei Wächter bleiben kostenlos.
+> **Was meinst du?** Eine App über allen Wächtern, mit einer Liste „Jetzt tun“ fürs ganze Haus: Bisher ist das nur eine Idee. Sieh dir die Vorschau an und sag mir mit einem Klick, ob du sie nutzen würdest: [stasiak.net](https://www.stasiak.net/de.html#hauswaechter). Sie würde einen kleinen Betrag kosten, die Wächter bleiben kostenlos.
 
 ## Auf deinen Dashboards
 Wasserwächter hat seine eigene Seite und passt außerdem auf jede Seite deines Home Assistant. Bearbeite ein Dashboard, füge eine Karte hinzu, nimm **Wasserwächter** und wähle eine Zone. Die Karte zeigt die Pflanze im Topf, den Rat, Warnungen, das letzte Gießen, die Kurve und deine weiteren Sensoren. Gießen und Stoppen gehen gleich dort, mit denselben Prüfungen wie in der App. Ohne Zone zeigt sie alle Zonen in Kurzform.
@@ -80,7 +80,7 @@ zone: Tomaten       # weglassen für die Kurzform
 Hat deine Automation ihre Grenzen in Helfern? Wähle sie in den Einstellungen der Zone unter *Werte aus deiner Automation*. Automation, App und Karte nutzen dann dieselben Werte. Zum Gießen braucht es einen Administrator, für die anderen Werte gelten die Rechte von Home Assistant.
 
 ## Mit den anderen Wächtern
-<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/family.webp" width="720" alt="Die drei Wächter nebeneinander"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/DanStasiak/wasserwaechter/main/docs/family.webp" width="720" alt="Die Wächter nebeneinander"></p>
 
 **Eine Leiste für alle.** Ist mehr als ein Wächter installiert, bringt dich die Leiste oben von einem zum nächsten. Die kleinen Gesichter zeigen, wie es dort steht, und ein oranger oder roter Punkt heißt: Schau mal nach. Die Sprache, die du dort wählst, gilt für alle in diesem Browser.
 
