@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+- All numbers can be typed with a comma or a point.
+- The title of a form no longer hides behind the camera of the phone.
+- DE: Alle Zahlen kannst du mit Komma oder Punkt eintippen.
+- DE: Der Titel eines Formulars verschwindet nicht mehr hinter der Kamera des Handys.
+
 ## 0.8.0
 - **New: a panel for your garden.** Leave the zone of the card empty and switch on *Panel with watering*. Each zone gets one line with its last watering and a Water button. Below are Water everything, Pump only and Stop, and above them rain, outside temperature and winter mode. Valves and pump are one tap away. All safety checks of the app count here too.
 - The editor of the card can now pick which zones the list or the panel shows.

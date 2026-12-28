@@ -143,7 +143,11 @@ const FAM = (() => {
 })();
 /* family:end */
 
+/* Number fields are text fields: phones offer a comma or a point depending on their region, and a real
+   number field silently refuses the other one. null: empty, NaN: not a number. */
+const numOf = (i) => { const t = i.value.replace(/\s/g, "").replace(",", "."); return t === "" ? null : /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN; };
 const T = {
+  numRange: ["Enter a number from {a} to {b}.", "Gib eine Zahl von {a} bis {b} ein."], numWhole: ["Enter a whole number from {a} to {b}.", "Gib eine ganze Zahl von {a} bis {b} ein."],
   sub_good: ["All zones have what they need.", "Alle Zonen haben, was sie brauchen."],
   sub_fair: ["One look is worth it.", "Ein Blick lohnt sich."],
   sub_poor: ["Something needs you now.", "Hier wirst du jetzt gebraucht."],
@@ -285,7 +289,7 @@ h2{font-size:19.2px;line-height:1.25;margin:0 0 10px}h3{font-size:16px;margin:14
 svg.chart{display:block;width:100%;height:220px;touch-action:pan-y}svg.chart text{font-size:12px;fill:var(--muted)}.tip{min-height:22px}
 .log{list-style:none;margin:0;padding:0}.log .day{font:700 15.2px var(--display);margin:14px 0 4px}.log .day:first-child{margin-top:0}.log .r{display:grid;grid-template-columns:52px 1fr auto;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.log .r span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}.warnt{color:var(--poort)}
 .wrap dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:8px 14px}.wrap dt{color:var(--muted)}.wrap dd{margin:0;font-weight:700;text-align:right}
-dialog{border:0;border-radius:18px;padding:0;width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 32px);background:var(--surface);color:var(--ink);overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgba(8,16,24,.55)}.dh{display:flex;align-items:center;gap:10px;padding:16px 20px 10px}.dh h2{flex:1;margin:0;font-size:20.8px}.db{padding:2px 20px 18px;overflow:auto}.df{display:flex;gap:8px;justify-content:flex-end;padding:12px 20px 16px;border-top:1px solid var(--line);flex-wrap:wrap}.df .btn:first-child:not(:only-child).left{margin-right:auto;color:var(--poort);box-shadow:inset 0 0 0 1.5px var(--poort)}
+dialog{border:0;border-radius:18px;padding:0;width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 2*max(16px,env(safe-area-inset-top,0px) + 8px,env(safe-area-inset-bottom,0px) + 8px));background:var(--surface);color:var(--ink);overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgba(8,16,24,.55)}.dh{display:flex;align-items:center;gap:10px;padding:16px 20px 10px}.dh h2{flex:1;margin:0;font-size:20.8px}.db{padding:2px 20px 18px;overflow:auto}.df{display:flex;gap:8px;justify-content:flex-end;padding:12px 20px 16px;border-top:1px solid var(--line);flex-wrap:wrap}.df .btn:first-child:not(:only-child).left{margin-right:auto;color:var(--poort);box-shadow:inset 0 0 0 1.5px var(--poort)}
 details{border-top:1px solid var(--line)}summary{padding:12px 0;font-weight:700;cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}summary::-webkit-details-marker{display:none}summary::before{content:"›";font:700 19.2px var(--display)}details[open]>summary::before{transform:rotate(90deg)}details[open]{padding-bottom:12px}details ol{margin:0 0 10px;padding-left:22px}details li{margin-bottom:5px}
 .fg{display:grid;gap:14px 12px;grid-template-columns:1fr 1fr}.fl{display:block;min-width:0}.fl.full{grid-column:1/-1}.fl>span{display:block;font-weight:700;font-size:15.2px;margin-bottom:4px}.fl small{display:block;color:var(--muted);margin-top:4px;font-size:13.6px}.fl small.rd{color:var(--goodt);font-weight:600}.fl small.bad{color:var(--poort)}.in{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px}.fl>.un,.un{display:flex;align-items:center;gap:8px}.un .in{flex:1;min-width:0}.fl .in+.in{margin-top:6px}@media(max-width:480px){.fg{grid-template-columns:1fr}}
 .cb{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.cb input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--act)}.msg{color:var(--poort);font-weight:700;flex-basis:100%}.msg.ok{color:var(--goodt)}.why{border-radius:14px;padding:12px 16px;background:var(--tint);margin-bottom:12px}.why ul{margin:4px 0 0;padding-left:20px}.why.hard{box-shadow:inset 5px 0 0 var(--poor)}.why.soft{box-shadow:inset 5px 0 0 var(--fair)}
@@ -537,12 +541,17 @@ class WasserwaechterPanel extends HTMLElement {
     if (ENT[k]) return `<label class="fl full">${lab()}${this._ent(k, v)}<span class="now" style="margin:0">${this._reading(v)}</span>${help}</label>`;
     const [a, b] = RANGE[k];
     const flow = k === "flow" ? `<span class="only-press">${esc(this.t("f_flow_p"))}</span><span class="only-open">${esc(this.t("f_flow_o"))}</span>` : lab();
-    return `<label class="fl ${cls}">${flow}<span class="un" style="font-weight:400;margin:0"><input class="in" type="number" inputmode="decimal" name="${k}" min="${a}" max="${b}" step="${k === "max_run" || k === "max_day" ? 1 : "any"}" value="${v ?? ""}">${UNIT[k] || ""}</span>${help}</label>${k === "start" ? `<div class="fl full" id="line" hidden></div>` : ""}`;
+    return `<label class="fl ${cls}">${flow}<span class="un" style="font-weight:400;margin:0">${this._num(k, a, b, v, k === "max_run" || k === "max_day" ? "data-whole=1" : "")}${UNIT[k] || ""}</span>${help}</label>${k === "start" ? `<div class="fl full" id="line" hidden></div>` : ""}`;
   }
   _lineHint() {
     const f = this._d.querySelector("form"), box = this._d.querySelector("#line"); if (!box) return;
-    const l = this._line(f.planting?.value), on = l && Number(f.start.value) !== l; box.hidden = !on;
+    const l = this._line(f.planting?.value), on = l && numOf(f.start) !== l; box.hidden = !on;
     box.innerHTML = on ? `<button type="button" class="btn" data-a="line" data-id="${l}">${esc(this.t("lineTake", this.n(l)))}</button>` : "";
+  }
+  _num(k, a, b, v, extra = "") { return `<input class="in" inputmode="${a < 0 ? "text" : "decimal"}" autocomplete="off" data-num name="${k}" data-min="${a}" data-max="${b}" value="${v == null ? "" : this.de ? String(v).replace(".", ",") : v}" ${extra}>`; }
+  _numBad(i) {
+    const v = numOf(i), a = +i.dataset.min, b = +i.dataset.max, bad = v !== null && !(v >= a && v <= b && (!i.dataset.whole || Number.isInteger(v)));
+    i.setCustomValidity(bad ? this.t(i.dataset.whole ? "numWhole" : "numRange", this.n(a), this.n(b)) : ""); if (bad) i.addEventListener("input", () => i.setCustomValidity(""), { once: true }); return bad;
   }
   _ent(k, v) { return `<input class="in" name="${k}" list="l-${k}" value="${esc(v)}" placeholder="${ENT[k][0][0]}. …" autocomplete="off" spellcheck="false" autocapitalize="off" ${LISTS.has(k) ? `aria-label="${esc(this.t("f_" + k))}"` : ""}>`; }
   _zoneForm(id, sec) {
@@ -563,7 +572,7 @@ class WasserwaechterPanel extends HTMLElement {
     const can = !z.hard.length, target = z.press && c.stop && c.moisture;
     const amount = z.press
       ? `<label class="fl"><span>${esc(this.t("amountPort"))}</span><select class="in" name="amount">${target ? `<option value="0">${esc(this.t("target", this.n(c.stop), c.max_run))}</option>` : ""}${Array.from({ length: c.max_run }, (_, i) => `<option value="${i + 1}" ${i ? "" : "selected"}>${i + 1}</option>`).join("")}</select></label><p class="sm muted" style="margin-top:10px">${esc(this.t("safePress", this.n(c.pause)))}</p>`
-      : `<label class="fl"><span>${esc(this.t("amountMin"))}</span><span class="un" style="font-weight:400;margin:0"><input class="in" type="number" inputmode="decimal" name="amount" min="0.5" max="${c.longest}" step="any" value="${c.minutes}">min</span></label><p class="sm muted" style="margin-top:10px">${esc(this.t("safeOpen", this.n(c.longest)))}</p>`;
+      : `<label class="fl"><span>${esc(this.t("amountMin"))}</span><span class="un" style="font-weight:400;margin:0">${this._num("amount", 0.5, c.longest, c.minutes)}min</span></label><p class="sm muted" style="margin-top:10px">${esc(this.t("safeOpen", this.n(c.longest)))}</p>`;
     this._dlg(`${c.name}: ${this.t("water")}`, list("hard", "hard", "cannot") + (can ? list("soft", "soft", "careful") + amount + (c.pump && !z.press ? `<label class="cb"><input type="checkbox" name="pump" checked><span>${esc(this.t("usePump"))}</span></label>` : "") + (z.soft.length ? `<label class="cb"><input type="checkbox" name="sure"><span>${esc(this.t("sure"))}</span></label>` : "") : ""), `<button type="button" class="btn" data-a="close">${esc(this.t(can ? "cancel" : "close"))}</button>${can ? `<button class="btn go" ${z.soft.length ? "disabled" : ""}>${esc(this.t("waterNow"))}</button>` : ""}`, "water");
   }
   _allForm() {
@@ -575,7 +584,7 @@ class WasserwaechterPanel extends HTMLElement {
   }
   _pumpForm() {
     const c = this._s.settings, ps = this._s.pumps, one = ps[0], hard = ps.length === 1 ? one.hard : [];
-    this._dlg(this.t("pumpT"), `${hard.length ? `<div class="why hard"><b>${esc(this.t("cannot"))}</b><ul>${hard.map((x) => `<li>${esc(this.t(x))}</li>`).join("")}</ul></div>` : ""}${ps.length > 1 ? `<label class="fl" style="margin-bottom:12px"><span>${esc(this.t("f_pump"))}</span><select class="in" name="which">${ps.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>` : `<p><b>${esc(one.name)}</b></p><input type="hidden" name="which" value="${esc(one.id)}">`}<label class="fl"><span>${esc(this.t("amountMin"))}</span><span class="un" style="font-weight:400;margin:0"><input class="in" type="number" inputmode="decimal" name="amount" min="0.5" max="${c.pump_longest}" step="any" value="${c.pump_minutes}">min</span></label><p class="sm muted" style="margin-top:10px">${esc(this.t("pumpP", this.n(c.pump_longest)))}</p>`, `<button type="button" class="btn" data-a="close">${esc(this.t("cancel"))}</button><button class="btn go" ${hard.length ? "disabled" : ""}>${esc(this.t("pumpGo"))}</button>`, "pump");
+    this._dlg(this.t("pumpT"), `${hard.length ? `<div class="why hard"><b>${esc(this.t("cannot"))}</b><ul>${hard.map((x) => `<li>${esc(this.t(x))}</li>`).join("")}</ul></div>` : ""}${ps.length > 1 ? `<label class="fl" style="margin-bottom:12px"><span>${esc(this.t("f_pump"))}</span><select class="in" name="which">${ps.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>` : `<p><b>${esc(one.name)}</b></p><input type="hidden" name="which" value="${esc(one.id)}">`}<label class="fl"><span>${esc(this.t("amountMin"))}</span><span class="un" style="font-weight:400;margin:0">${this._num("amount", 0.5, c.pump_longest, c.pump_minutes)}min</span></label><p class="sm muted" style="margin-top:10px">${esc(this.t("pumpP", this.n(c.pump_longest)))}</p>`, `<button type="button" class="btn" data-a="close">${esc(this.t("cancel"))}</button><button class="btn go" ${hard.length ? "disabled" : ""}>${esc(this.t("pumpGo"))}</button>`, "pump");
   }
   _help() {
     const L = this.de ? 1 : 0, w = this._s?.can_write, z = this._zone(), ln = (u, l) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${esc(this.t(l))}</a>`, cur = { moisture: z?.moisture != null && `${this.n(z.moisture, 0)} %`, tank: z?.tank != null && this.n(z.tank), power: z?.power != null && `${this.n(z.power, 0)} W`, todayN: z && z.today + " ×" };
@@ -640,15 +649,15 @@ class WasserwaechterPanel extends HTMLElement {
     try { let data; try { data = JSON.parse(await file.text()); } catch (x) { throw { code: "wrong_file" }; } const r = await this._ws("import", { data }); this._d.close(); this._flash(false, this.t("impOk", r.zones, r.log)); } catch (x) { this._say(this._err(x)); }
   }
   async _submit(f) {
-    const go = f.querySelector(".btn.go"), kind = f.dataset.form, num = (v) => (v === "" ? null : Number(v)); if (go.disabled) return; const data = {};
-    const bad = [...f.querySelectorAll("input[type=number]")].find((i) => i.offsetParent !== null && !i.checkValidity()) || (kind === "zone" && !f.querySelector("[name=name]").value.trim() ? f.querySelector("[name=name]") : null);
+    const go = f.querySelector(".btn.go"), kind = f.dataset.form; if (go.disabled) return; const data = {};
+    const bad = [...f.querySelectorAll("[data-num]")].find((i) => i.offsetParent !== null && this._numBad(i)) || (kind === "zone" && !f.querySelector("[name=name]").value.trim() ? f.querySelector("[name=name]") : null);
     if (bad) { bad.closest("details")?.setAttribute("open", ""); bad.focus(); bad.reportValidity(); if (bad.name === "name") this._say(this.t("invalid", this.t("f_name"))); return; }
     go.disabled = true; this._note = null;
     try {
-      if (kind === "water") { await this._ws("water", { zone: this._edit, amount: Number(f.querySelector("[name=amount]").value), pump: f.querySelector("[name=pump]")?.checked ?? true, sure: f.querySelector("[name=sure]")?.checked ?? false }); this._d.close(); return; }
-      if (kind === "pump") { await this._ws("pump", { pump: f.querySelector("[name=which]").value, minutes: Number(f.querySelector("[name=amount]").value) }); this._d.close(); return; }
+      if (kind === "water") { await this._ws("water", { zone: this._edit, amount: (numOf(f.querySelector("[name=amount]")) ?? 0), pump: f.querySelector("[name=pump]")?.checked ?? true, sure: f.querySelector("[name=sure]")?.checked ?? false }); this._d.close(); return; }
+      if (kind === "pump") { await this._ws("pump", { pump: f.querySelector("[name=which]").value, minutes: (numOf(f.querySelector("[name=amount]")) ?? 0) }); this._d.close(); return; }
       if (kind === "all") { await this._ws("water_all", { zones: [...f.querySelectorAll("[name=zones]:checked")].map((i) => i.value), pump: f.querySelector("[name=pump]")?.checked ?? true, sure: f.querySelector("[name=sure]").checked }); this._d.close(); return; }
-      for (const i of f.querySelectorAll("[name]")) { if (LISTS.has(i.name)) continue; const v = i.type === "checkbox" ? i.checked : i.type === "number" ? num(i.value) : i.value.trim(); if (v === null && !["start", "stop", "wet2"].includes(i.name)) continue; data[i.name] = v; }
+      for (const i of f.querySelectorAll("[name]")) { if (LISTS.has(i.name)) continue; const v = i.type === "checkbox" ? i.checked : "num" in i.dataset ? numOf(i) : i.value.trim(); if (v === null && !["start", "stop", "wet2"].includes(i.name)) continue; data[i.name] = v; }
       if (kind === "house") { await this._ws("save_settings", { data: { ...this._s.settings, ...data } }); this._d.close(); return; }
       for (const k of LISTS) data[k] = [...f.querySelectorAll(`[name=${k}]`)].map((i) => i.value.trim()).filter(Boolean);
       const r = await this._ws("save_zone", { zone: this._edit || null, data }); this._d.close(); this._hist = {}; if (!this._edit) this._open(r.zone);
