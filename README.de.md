@@ -129,4 +129,4 @@ Automatisches Gießen durch Wasserwächter selbst ist geplant, sobald sich das B
 
 [Änderungen](CHANGELOG.md) · [Hilfe](SUPPORT.md) · [MIT-Lizenz](LICENSE) · [Kaffee spendieren](https://buymeacoffee.com/dstasiak) · [PayPal](https://paypal.biz/DanStasiak)
 
-<p align="center"><a href="https://www.stasiak.net"><img src="https://www.stasiak.net/brand/banner-github.png" width="640" alt="Dan Stasiak: Home Assistant tools, 3D prints, smart caravan"></a></p>
+<p align="center"><a href="https://www.stasiak.net"><img src="https://www.stasiak.net/brand/banner-github.png?v=5" width="640" alt="Dan Stasiak: Home Assistant tools, 3D prints, smart caravan"></a></p>
