@@ -47,7 +47,7 @@ Irgendein Ventil, einen Schalter oder Taster in Home Assistant, der etwas gießt
 - **Alles Wasser stoppen:** Ein Knopf schließt alle Ventile und Pumpen.
 - **Frost und Winter:** ein Hinweis, wenn Frost kommt, und eine Winterpause für den Garten.
 - **KI-Rat:** Hast du in Home Assistant eine KI eingerichtet, liest sie das Protokoll und nennt einen nächsten Schritt.
-- **Familie:** Mit einer Pflanzung in [Blattwächter](https://github.com/DanStasiak/blattwaechter) verknüpft, stehen die Warnungen an der Pflanze, trockene Erde wird nur einmal gemeldet, jedes Gießen kommt ins Pflegeprotokoll, und nach der Ernte wird die Zone still ([so geht es](docs/FAMILY.md)). Für die Luft gibt es [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha), für den Whirlpool [Spawächter](https://github.com/DanStasiak/spawaechter).
+- **Familie:** Mit einer Pflanzung in [Blattwächter](https://github.com/DanStasiak/blattwaechter) verknüpft, stehen die Warnungen an der Pflanze, trockene Erde wird nur einmal gemeldet, jedes Gießen kommt ins Pflegeprotokoll, und nach der Ernte wird die Zone still ([so geht es](docs/FAMILY.md)). Für die Luft gibt es [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha), für den Whirlpool [Spawächter](https://github.com/DanStasiak/spawaechter), für den Strom [Stromwächter](https://github.com/DanStasiak/stromwaechter).
 - Deutsch und Englisch, hell und dunkel, Handy und Schreibtisch, eigenes Fenster.
 
 | Eine Zone | Handy, dunkel |

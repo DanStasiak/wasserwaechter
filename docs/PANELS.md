@@ -7,7 +7,7 @@ Many dashboards grow over the years: a switch here, a chart there, a sensor that
 ## Step by step
 
 1. Go through the page card by card and ask: do I read a value here, press a button, or change a setting? A card nobody uses can go.
-2. See who knows it already: plants belong to Blattwächter, watering to Wasserwächter, air to Luftwächter, the hot tub to Spawächter. Cameras, heating or solar stay as they are.
+2. See who knows it already: plants belong to Blattwächter, watering to Wasserwächter, air to Luftwächter, the hot tub to Spawächter, solar system, battery and use at night to Stromwächter. Cameras or heating stay as they are.
 3. Give each card one of four marks. Replace: ours shows the same and does the same. Move in: a single sensor that can join a zone or a planting under more sensors. Remove: it is dead or stands on another page too. Keep: everything else.
 4. One panel for each thing you look after. A plant gets the card of Blattwächter with the tabs Plant, Water and Air. A garden with several zones gets the panel of Wasserwächter, a room the card of Luftwächter, a hot tub the card of Spawächter.
 5. Check the buttons before you replace anything. If the old card can do something that ours cannot, keep it.
@@ -24,6 +24,7 @@ Many dashboards grow over the years: a switch here, a chart there, a sensor that
 | One pot or bed | Wasserwächter card with a zone | Soil moisture, curve, last watering, Water button |
 | A room | [Luftwächter](https://github.com/DanStasiak/luftwaechter-ha) card | Advice, readings, limits and history |
 | A hot tub | [Spawächter](https://github.com/DanStasiak/spawaechter) card | Frost guard, costs, temperature and heating mode |
+| Solar system, battery, freezers | [Stromwächter](https://github.com/DanStasiak/stromwaechter) card | Power now, what works and what does not, use at night |
 
 ## Example: a garden page
 
