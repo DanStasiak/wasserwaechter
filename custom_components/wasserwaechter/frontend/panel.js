@@ -419,8 +419,8 @@ class WasserwaechterPanel extends HTMLElement {
     const text = this.t(c.stop && v >= c.stop ? "adv_wet" : "adv_ok"); return z.dry_at ? `${text} ${this.t("dryIn", this._until(z.dry_at))}` : text;
   }
   _until(x) { const h = Math.max(1, Math.round((new Date(x) - Date.now()) / 3600000)); return h < 36 ? this.t("hours", h) : this.t("days", this.n(Math.round(h / 12) / 2)); }
-  /* The dry limit of the linked planting, from the attention entity of Blattwächter (docs/FAMILY.md) */
-  _line(planting) { const s = planting && Object.values(this._hass.states).find((x) => x.attributes.guardian === "blattwaechter" && x.attributes.planting === planting); return s?.attributes?.water_line || null; }
+  /* The dry limit of the linked planting, from the attention entity of Blattwächter (docs/FAMILY.md). Any integration or template may fill that attribute, so only a real number counts. */
+  _line(planting) { const s = planting && Object.values(this._hass.states).find((x) => x.attributes.guardian === "blattwaechter" && x.attributes.planting === planting); const v = s?.attributes?.water_line; return typeof v === "number" && v > 0 && v <= 100 ? v : null; }
   _runText(z) {
     const r = z.run; if (!r) return z.open ? this.t("running") : "";
     if (z.press) return `${this.t("running")} · ${this.t("turn", r.done)}${r.amount ? ` / ${r.amount}` : z.cfg.stop ? ` · ${this.t("upTo", this.n(z.cfg.stop))}` : ""}`;
@@ -551,7 +551,7 @@ class WasserwaechterPanel extends HTMLElement {
   _lineHint() {
     const f = this._d.querySelector("form"), box = this._d.querySelector("#line"); if (!box) return;
     const l = this._line(f.planting?.value), on = l && numOf(f.start) !== l; box.hidden = !on;
-    box.innerHTML = on ? `<button type="button" class="btn" data-a="line" data-id="${l}">${esc(this.t("lineTake", this.n(l)))}</button>` : "";
+    box.innerHTML = on ? `<button type="button" class="btn" data-a="line" data-id="${esc(l)}">${esc(this.t("lineTake", this.n(l)))}</button>` : "";
   }
   _num(k, a, b, v, extra = "") { return `<input class="in" inputmode="${a < 0 ? "text" : "decimal"}" autocomplete="off" data-num name="${k}" data-min="${a}" data-max="${b}" value="${v == null ? "" : this.de ? String(v).replace(".", ",") : v}" ${extra}>`; }
   _numBad(i) {

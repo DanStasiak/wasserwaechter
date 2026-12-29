@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4
+- Security: the dry limit that comes from another integration is used only if it really is a number between 0 and 100, and it is escaped before it goes into the page.
+- DE: Sicherheit: Die Trockengrenze aus einer anderen Integration wird nur noch verwendet, wenn sie wirklich eine Zahl zwischen 0 und 100 ist, und sie wird für die Seite maskiert.
+
 ## 0.8.3
 - **A fifth guardian:** [Stromwächter](https://github.com/DanStasiak/stromwaechter) notices when electricity is lost without anybody seeing it: battery, solar system, freezers and the use at night. If it is installed, the bar at the top takes you there. The help knows it too.
 - DE: **Ein fünfter Wächter:** [Stromwächter](https://github.com/DanStasiak/stromwaechter) merkt, wenn unbemerkt Strom verloren geht: Batterie, Solaranlage, Gefrierschränke und der Verbrauch in der Nacht. Ist er installiert, bringt dich die Leiste oben zu ihm. Auch die Hilfe kennt ihn.
